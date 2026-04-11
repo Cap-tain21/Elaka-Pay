@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "PayElaka"
+version = "1.0.0"
+id = "artifacts/pay-elaka"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21736
+
+[services.development]
+run = "pnpm --filter @workspace/pay-elaka run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pay-elaka", "run", "build" ]
+publicDir = "artifacts/pay-elaka/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21736"
+BASE_PATH = "/"
