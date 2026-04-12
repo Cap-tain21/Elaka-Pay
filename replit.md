@@ -31,31 +31,29 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 **PayElaka** is a premium mobile-first web app at `/` for discovering and paying local shops via UPI.
 
 ### Architecture
-- **Frontend**: React + Vite at `artifacts/pay-elaka/`
-- **No backend**: All data persists in `localStorage` only
-- **Map**: Leaflet + react-leaflet with CartoDB light tiles
-- **Animations**: Framer Motion spring animations throughout
-- **QR Codes**: qrcode.react for UPI QR generation
+- **Single file**: Pure HTML/CSS/JS — `artifacts/pay-elaka/index.html` (served by Vite dev server)
+- **No backend, no framework**: Vanilla JS, no React/Vue/Angular
+- **Map**: Leaflet (CDN) with CartoDB Dark Matter tiles
+- **QR Codes**: qrcodejs (CDN) for UPI QR generation
+- **Storage**: localStorage under key `payelaka_v3`
 
 ### Key Features
-- Full-screen map with custom colored emoji markers per category
-- Glassmorphism floating search bar + category filter chips
-- Draggable bottom sheet (Uber-style) for shop list and detail views
-- UPI ID copy + QR code generation
-- Call, Navigate, Share, Copy UPI action buttons
-- Admin mode (PIN: 1234) — long press map to add shop, edit/delete shops
-- 5 demo shops preloaded in New Delhi on first load
-- Visit count tracking
+- Full-screen dark map with colored emoji markers per category (8 categories)
+- Glassmorphism dark-theme search bar + scrollable category filter chips
+- Slide-up bottom sheet with shop detail, QR code, all actions
+- Action buttons: Call, Navigate (Google Maps), Share (Web Share API), Pay UPI, Copy UPI, QR Code
+- Admin mode (PIN: 1234) — 4-digit PIN modal → unlock add/edit/delete
+- Long-press map to add shop at that location; right-click also works
+- + FAB requires admin mode (prompts PIN if not active)
+- 5 demo shops preloaded in Lalmonirhat, Bangladesh on first load
+- Visit count tracking per shop
+- Map/Street/Satellite toggle
+- GPS locate with pulsing blue dot + accuracy circle
+- Swipe-down gesture to dismiss sheet
+- Toast notifications, ESC key support
+
+### Admin PIN
+`1234`
 
 ### Files
-- `src/App.tsx` — Main orchestrator component
-- `src/types.ts` — Shop type, categories, colors, icons
-- `src/store.ts` — localStorage CRUD operations + demo data
-- `src/hooks/useShops.ts` — React state hook wrapping store
-- `src/components/MapView.tsx` — Leaflet map with markers
-- `src/components/SearchBar.tsx` — Floating glassmorphism search + categories
-- `src/components/BottomSheet.tsx` — Draggable snap bottom sheet
-- `src/components/ShopCard.tsx` — Detailed shop view with actions
-- `src/components/ShopListSheet.tsx` — Animated shop list
-- `src/components/ShopForm.tsx` — Add/edit shop form modal
-- `src/components/AdminPinModal.tsx` — 4-digit PIN entry
+- `artifacts/pay-elaka/index.html` — Complete self-contained app (HTML + CSS + JS)

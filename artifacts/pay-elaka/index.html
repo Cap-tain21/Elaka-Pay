@@ -1,16 +1,1788 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>PayElaka</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PayElaka — UPI Shop Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #060d1a;
+      --surface: rgba(12, 22, 42, 0.82);
+      --surface-strong: rgba(4, 9, 24, 0.96);
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(255,255,255,0.13);
+      --text: #e8f0ff;
+      --muted: #7a93bb;
+      --accent: #4f8cff;
+      --accent-glow: rgba(79,140,255,0.18);
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      background: var(--bg);
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    /* ── MAP ─────────────────────────────────────────── */
+    #map {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+
+    .leaflet-control-container { display: none; }
+    .leaflet-container { font-family: inherit; }
+
+    /* ── LOADING ─────────────────────────────────────── */
+    #loading {
+      position: absolute;
+      inset: 0;
+      z-index: 900;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      transition: opacity 0.4s ease;
+    }
+    #loading.fade {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loading-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .loading-logo {
+      font-size: 48px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    .loading-text {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .loading-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: -8px;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 3px solid rgba(79,140,255,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    @keyframes slideUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes ripple { to { transform: scale(3); opacity: 0; } }
+    @keyframes pulseDot { 0%,100% { box-shadow: 0 0 0 0 rgba(79,140,255,0.5); } 50% { box-shadow: 0 0 0 10px rgba(79,140,255,0); } }
+
+    /* ── TOPBAR ──────────────────────────────────────── */
+    #topbar {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      width: min(94vw, 560px);
+      animation: slideUp 0.4s ease;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border-bright);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .search-icon { font-size: 16px; opacity: 0.5; flex-shrink: 0; }
+
+    #searchInput {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 500;
+      font-family: inherit;
+      min-width: 0;
+    }
+    #searchInput::placeholder { color: var(--muted); }
+
+    .topbtn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbtn:active { transform: scale(0.94); }
+    .topbtn.active {
+      background: var(--accent-glow);
+      border-color: rgba(79,140,255,0.35);
+      color: #a8c8ff;
+    }
+    .topbtn.admin-on {
+      background: rgba(34,197,94,0.15);
+      border-color: rgba(34,197,94,0.3);
+      color: #86efac;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      padding: 8px 2px 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .chip.active {
+      background: var(--accent-glow);
+      border-color: rgba(79,140,255,0.35);
+      color: #b9d1ff;
+    }
+    .chip:active { transform: scale(0.95); }
+
+    /* ── STATUS BADGE ────────────────────────────────── */
+    #statusBadge {
+      position: absolute;
+      left: 14px;
+      bottom: calc(80px + env(safe-area-inset-bottom));
+      z-index: 400;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      max-width: 58vw;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      line-height: 1.3;
+    }
+    #statusBadge.hide {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    /* ── SHOP COUNT ──────────────────────────────────── */
+    #shopCount {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      right: 14px;
+      z-index: 500;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      pointer-events: none;
+      animation: fadeIn 0.5s ease 0.3s both;
+    }
+
+    /* ── FAB ─────────────────────────────────────────── */
+    .fab-col {
+      position: absolute;
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fab {
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border-bright);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+      color: var(--text);
+      font-size: 20px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s, background 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .fab:active { transform: scale(0.93); }
+    .fab.accent {
+      background: linear-gradient(135deg, #3b6fd4, var(--accent));
+      border-color: rgba(79,140,255,0.4);
+    }
+
+    /* ── CROSSHAIR ───────────────────────────────────── */
+    #crosshair {
+      position: absolute;
+      inset: 0;
+      z-index: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    #crosshair.show { opacity: 1; }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      left: 50%; top: 50%;
+      background: rgba(255,255,255,0.7);
+      transform: translate(-50%,-50%);
+      border-radius: 999px;
+    }
+    #crosshair::before { width: 24px; height: 2px; }
+    #crosshair::after { width: 2px; height: 24px; }
+    .crosshair-ring {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 40px; height: 40px;
+      transform: translate(-50%,-50%);
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.35);
+    }
+
+    /* ── BOTTOM SHEET ────────────────────────────────── */
+    #sheet {
+      position: absolute;
+      left: 10px; right: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      z-index: 700;
+      max-width: 640px;
+      margin: 0 auto;
+      border-radius: 28px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border-bright);
+      backdrop-filter: blur(28px);
+      box-shadow: 0 -2px 0 rgba(255,255,255,0.04), 0 24px 64px rgba(0,0,0,0.6);
+      transform: translateY(110%);
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+      overflow: hidden;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    #sheet.open {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .sheet-handle {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 6px;
+      cursor: grab;
+    }
+    .sheet-handle::before {
+      content: "";
+      width: 40px; height: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+    }
+
+    .sheet-body {
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      padding: 0 16px 20px;
+    }
+    .sheet-body::-webkit-scrollbar { display: none; }
+
+    /* ── SHOP HEADER ─────────────────────────────────── */
+    .shop-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .shop-icon {
+      width: 52px; height: 52px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .shop-info { flex: 1; min-width: 0; }
+
+    .shop-name {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin: 0 0 4px;
+    }
+
+    .shop-cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .visit-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* ── INFO ROWS ───────────────────────────────────── */
+    .info-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .info-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+
+    .info-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 62%;
+      font-family: "SF Mono", "Fira Code", monospace;
+    }
+
+    .copy-mini {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+    .copy-mini:hover { color: var(--text); background: rgba(255,255,255,0.07); }
+    .copy-mini:active { transform: scale(0.9); }
+
+    /* ── NOTE BOX ────────────────────────────────────── */
+    .note-box {
+      padding: 11px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      font-style: italic;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    /* ── QR ──────────────────────────────────────────── */
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .qr-inner {
+      padding: 12px;
+      background: white;
+      border-radius: 14px;
+      line-height: 0;
+    }
+    #qrCanvas { display: block; }
+    .qr-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* ── ACTION GRID ─────────────────────────────────── */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .action-grid.three { grid-template-columns: repeat(3, 1fr); }
+
+    .abtn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 14px 8px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+      font-family: inherit;
+      letter-spacing: 0.01em;
+    }
+    .abtn span.ico { font-size: 20px; }
+    .abtn:active { transform: scale(0.94); }
+
+    .abtn.call  { background: rgba(34,197,94,0.12);  border-color: rgba(34,197,94,0.22);  color: #86efac; }
+    .abtn.nav   { background: rgba(79,140,255,0.12); border-color: rgba(79,140,255,0.22); color: #a8c8ff; }
+    .abtn.share { background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.22); color: #c4b5fd; }
+    .abtn.pay   { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.22); color: #fcd34d; }
+    .abtn.copy  { background: rgba(6,182,212,0.10);  border-color: rgba(6,182,212,0.22);  color: #67e8f9; }
+    .abtn.qrtog { background: rgba(236,72,153,0.10); border-color: rgba(236,72,153,0.22); color: #f9a8d4; }
+    .abtn.edit  { background: rgba(79,140,255,0.10); border-color: rgba(79,140,255,0.22); color: #93c5fd; }
+    .abtn.del   { background: rgba(239,68,68,0.10);  border-color: rgba(239,68,68,0.22);  color: #fca5a5; }
+
+    .admin-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── GPS DOT ─────────────────────────────────────── */
+    .gps-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2.5px solid white;
+      box-shadow: 0 0 0 0 rgba(79,140,255,0.6);
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+
+    /* ── MODAL ───────────────────────────────────────── */
+    .backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 800;
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: min(100%, 600px);
+      border-radius: 28px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border-bright);
+      backdrop-filter: blur(28px);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      overflow: hidden;
+      transform: translateY(20px);
+      transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    .backdrop.show .modal {
+      transform: translateY(0);
+    }
+
+    .modal-head {
+      padding: 18px 18px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .close-btn {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s;
+      font-family: inherit;
+    }
+    .close-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+    .close-btn:active { transform: scale(0.9); }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .modal-body::-webkit-scrollbar { display: none; }
+
+    /* ── FORM ────────────────────────────────────────── */
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .field-wrap { margin-bottom: 12px; }
+
+    .finput {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      outline: none;
+      resize: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .finput:focus {
+      border-color: rgba(79,140,255,0.45);
+      background: rgba(79,140,255,0.06);
+    }
+    .finput::placeholder { color: var(--muted); }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .cat-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 10px 6px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .cat-btn .emo { font-size: 20px; }
+    .cat-btn:active { transform: scale(0.93); }
+    .cat-btn.sel {
+      border-color: var(--cat-color, var(--accent));
+      background: rgba(var(--cat-rgb, 79,140,255), 0.12);
+      color: white;
+    }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .coord-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 0 4px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .btn {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+      letter-spacing: 0.01em;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.cancel {
+      background: rgba(255,255,255,0.05);
+      color: var(--muted);
+    }
+    .btn.submit {
+      background: linear-gradient(135deg, #3b6fd4, var(--accent));
+      color: white;
+      border-color: rgba(79,140,255,0.3);
+      box-shadow: 0 4px 20px rgba(79,140,255,0.3);
+    }
+    .btn.danger-btn {
+      background: rgba(239,68,68,0.15);
+      color: #fca5a5;
+      border-color: rgba(239,68,68,0.25);
+    }
+
+    /* ── PIN MODAL ───────────────────────────────────── */
+    .pin-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 0 6px;
+    }
+    .pin-icon {
+      font-size: 40px;
+      margin-bottom: 4px;
+    }
+    .pin-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .pin-sub {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .pin-row {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .pin-digit {
+      width: 58px; height: 64px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      font-family: inherit;
+      caret-color: transparent;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .pin-digit:focus {
+      border-color: rgba(79,140,255,0.5);
+      background: rgba(79,140,255,0.07);
+    }
+    .pin-digit.error {
+      border-color: rgba(239,68,68,0.6);
+      background: rgba(239,68,68,0.08);
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.45s ease; }
+    .pin-hint { font-size: 11px; color: rgba(255,255,255,0.18); margin-top: 4px; }
+    .pin-error { font-size: 13px; color: #fca5a5; font-weight: 600; min-height: 18px; }
+
+    /* ── TOAST ───────────────────────────────────────── */
+    #toast {
+      position: absolute;
+      bottom: calc(86px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 1000;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(4,9,24,0.96);
+      border: 1px solid var(--border-bright);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 88vw;
+      text-align: center;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── EMPTY HINT ──────────────────────────────────── */
+    #emptyHint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 400;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    #emptyHint.show { opacity: 1; }
+    .empty-emo { font-size: 42px; margin-bottom: 8px; }
+    .empty-msg { font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.5); }
+    .empty-sub { font-size: 12px; color: rgba(255,255,255,0.25); margin-top: 4px; }
+
+    /* ── MARKER CSS ──────────────────────────────────── */
+    .mkr {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      border: 3px solid rgba(255,255,255,0.85);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      transition: transform 0.14s, box-shadow 0.14s;
+      cursor: pointer;
+    }
+    .mkr.sel {
+      transform: scale(1.25);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      border-color: white;
+    }
+    .mkr::after {
+      content: "";
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- MAP -->
+  <div id="map"></div>
+
+  <!-- LOADING -->
+  <div id="loading">
+    <div class="loading-inner">
+      <div class="loading-logo">📍</div>
+      <div class="loading-text">PayElaka</div>
+      <div class="loading-sub">UPI Shop Discovery</div>
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+  <!-- CROSSHAIR -->
+  <div id="crosshair"><div class="crosshair-ring"></div></div>
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="search-row">
+      <span class="search-icon">🔍</span>
+      <input id="searchInput" placeholder="Search shops, UPI, category…" autocomplete="off" autocorrect="off" spellcheck="false" />
+      <button class="topbtn" id="mapBtn" title="Street map">🗺</button>
+      <button class="topbtn" id="satBtn" title="Satellite">🛰</button>
+      <button class="topbtn" id="adminBtn" title="Admin mode">🛡</button>
+    </div>
+    <div class="chip-row" id="chipRow"></div>
+  </div>
+
+  <!-- SHOP COUNT -->
+  <div id="shopCount">0 shops</div>
+
+  <!-- STATUS -->
+  <div id="statusBadge">Tap locate for GPS</div>
+
+  <!-- EMPTY HINT -->
+  <div id="emptyHint">
+    <div class="empty-emo">🔍</div>
+    <div class="empty-msg">No shops found</div>
+    <div class="empty-sub">Try a different search or category</div>
+  </div>
+
+  <!-- FABs -->
+  <div class="fab-col">
+    <div class="fab" id="locateFab" title="Locate me">⌖</div>
+    <div class="fab accent" id="addFab" title="Add shop">＋</div>
+  </div>
+
+  <!-- BOTTOM SHEET -->
+  <div id="sheet">
+    <div class="sheet-handle" id="sheetHandle"></div>
+    <div class="sheet-body" id="sheetBody">
+      <!-- filled by JS -->
+    </div>
+  </div>
+
+  <!-- PIN MODAL -->
+  <div class="backdrop" id="pinBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Admin Access</h3>
+        <button class="close-btn" id="pinClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="pin-center">
+          <div class="pin-icon">🛡️</div>
+          <div class="pin-title">Enter PIN</div>
+          <div class="pin-sub">Enter your 4-digit admin PIN to unlock edit &amp; delete</div>
+          <div class="pin-row" id="pinRow">
+            <input class="pin-digit" maxlength="1" inputmode="numeric" type="password" />
+            <input class="pin-digit" maxlength="1" inputmode="numeric" type="password" />
+            <input class="pin-digit" maxlength="1" inputmode="numeric" type="password" />
+            <input class="pin-digit" maxlength="1" inputmode="numeric" type="password" />
+          </div>
+          <div class="pin-error" id="pinError"></div>
+          <div class="pin-hint">Hint: 1234</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT SHOP MODAL -->
+  <div class="backdrop" id="shopBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title" id="shopModalTitle">Add Shop</h3>
+        <button class="close-btn" id="shopClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-wrap">
+          <label class="field-label">Shop Name *</label>
+          <input class="finput" id="fName" placeholder="e.g. Raju Chai Corner" />
+        </div>
+        <div class="field-wrap">
+          <label class="field-label">Category</label>
+          <div class="cat-grid" id="catGrid"></div>
+        </div>
+        <div class="row2">
+          <div class="field-wrap">
+            <label class="field-label">UPI ID *</label>
+            <input class="finput" id="fUpi" placeholder="name@upi" autocomplete="off" />
+          </div>
+          <div class="field-wrap">
+            <label class="field-label">Phone</label>
+            <input class="finput" id="fPhone" placeholder="+91 98765 43210" inputmode="tel" />
+          </div>
+        </div>
+        <div class="field-wrap">
+          <label class="field-label">Note</label>
+          <textarea class="finput" id="fNote" rows="2" placeholder="Any helpful info…"></textarea>
+        </div>
+        <div class="row2">
+          <div class="field-wrap">
+            <label class="field-label">Latitude</label>
+            <input class="finput" id="fLat" type="number" step="0.0001" />
+          </div>
+          <div class="field-wrap">
+            <label class="field-label">Longitude</label>
+            <input class="finput" id="fLng" type="number" step="0.0001" />
+          </div>
+        </div>
+        <div class="coord-hint" id="coordHint">Long-press map to pick location</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn cancel" id="shopCancel">Cancel</button>
+        <button class="btn submit" id="shopSave">Save Shop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast"></div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── CONFIG ─────────────────────────────────────── */
+  const STORAGE_KEY = "payelaka_v3";
+  const ADMIN_PIN = "1234";
+  const DEFAULT_CENTER = [26.1356, 89.8750];
+  const DEFAULT_ZOOM = 14;
+
+  const CATEGORIES = [
+    { id: "Grocery",     emo: "🛒", color: "#22c55e", rgb: "34,197,94"  },
+    { id: "Food",        emo: "🍽", color: "#f59e0b", rgb: "245,158,11" },
+    { id: "Medical",     emo: "💊", color: "#ef4444", rgb: "239,68,68"  },
+    { id: "Electronics", emo: "📱", color: "#8b5cf6", rgb: "139,92,246" },
+    { id: "Clothing",    emo: "👗", color: "#ec4899", rgb: "236,72,153" },
+    { id: "Services",    emo: "🔧", color: "#06b6d4", rgb: "6,182,212"  },
+    { id: "Salon",       emo: "✂️", color: "#f97316", rgb: "249,115,22" },
+    { id: "Other",       emo: "📦", color: "#6b7280", rgb: "107,114,128"},
+  ];
+
+  const CAT_MAP = {};
+  CATEGORIES.forEach(c => CAT_MAP[c.id] = c);
+
+  function getCat(id) { return CAT_MAP[id] || CAT_MAP["Other"]; }
+
+  /* ── DEMO DATA ───────────────────────────────────── */
+  const DEMO_SHOPS = [
+    { id: "d1", name: "Rahman General Store",   category: "Grocery",     upiId: "rahman@upi",    phone: "9876543210", note: "Fresh items daily. Near old bus stand.", lat: 26.1365, lng: 89.8790, visitCount: 128, createdAt: Date.now()-864e5*30 },
+    { id: "d2", name: "Cha Corner",             category: "Food",        upiId: "chacorner@upi", phone: "9123456780", note: "Best cutting chai. Open 5am–11pm.",      lat: 26.1345, lng: 89.8735, visitCount: 89,  createdAt: Date.now()-864e5*20 },
+    { id: "d3", name: "City Medical Hall",      category: "Medical",     upiId: "citymed@upi",   phone: "9988776655", note: "24×7 pharmacy. All brands available.",   lat: 26.1378, lng: 89.8760, visitCount: 54,  createdAt: Date.now()-864e5*10 },
+    { id: "d4", name: "Faruk Electronics",      category: "Electronics", upiId: "faruktech@upi", phone: "9001122334", note: "Mobile repair & accessories.",           lat: 26.1330, lng: 89.8768, visitCount: 37,  createdAt: Date.now()-864e5*5  },
+    { id: "d5", name: "Beauty & Style Salon",   category: "Salon",       upiId: "beautystyle@upi",phone:"9765432100", note: "Unisex salon. Book ahead on weekends.",  lat: 26.1360, lng: 89.8720, visitCount: 61,  createdAt: Date.now()-864e5*15 },
+  ];
+
+  /* ── STATE ───────────────────────────────────────── */
+  let shops = [];
+  let isAdmin = false;
+  let selectedShop = null;
+  let editingShop = null;
+  let addingLatLng = null;
+  let selectedCat = "All";
+  let markersMap = new Map();
+  let gpsMarker = null;
+  let gpsCircle = null;
+  let gpsWatch = null;
+  let pressTimer = null;
+  let pressStart = null;
+  let pressMoved = false;
+  let mapLayer = "dark";
+  let qrInstance = null;
+  let showQr = false;
+
+  /* ── DOM REFS ────────────────────────────────────── */
+  const $ = id => document.getElementById(id);
+  const mapEl = $("map");
+  const loading = $("loading");
+  const crosshair = $("crosshair");
+  const searchInput = $("searchInput");
+  const mapBtn = $("mapBtn");
+  const satBtn = $("satBtn");
+  const adminBtn = $("adminBtn");
+  const chipRow = $("chipRow");
+  const shopCount = $("shopCount");
+  const statusBadge = $("statusBadge");
+  const emptyHint = $("emptyHint");
+  const locateFab = $("locateFab");
+  const addFab = $("addFab");
+  const sheet = $("sheet");
+  const sheetBody = $("sheetBody");
+  const toast = $("toast");
+  const pinBackdrop = $("pinBackdrop");
+  const pinRow = $("pinRow");
+  const pinError = $("pinError");
+  const pinClose = $("pinClose");
+  const shopBackdrop = $("shopBackdrop");
+  const shopModalTitle = $("shopModalTitle");
+  const shopClose = $("shopClose");
+  const shopCancel = $("shopCancel");
+  const shopSave = $("shopSave");
+  const catGrid = $("catGrid");
+  const coordHint = $("coordHint");
+
+  /* ── LEAFLET MAP ─────────────────────────────────── */
+  const map = L.map("map", {
+    zoomControl: false,
+    attributionControl: false,
+    preferCanvas: true
+  }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+
+  const darkTile = L.tileLayer(
+    "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    { maxZoom: 19, subdomains: "abcd" }
+  );
+  const streetTile = L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom: 19 }
+  );
+  const satTile = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 19 }
+  );
+
+  darkTile.addTo(map);
+
+  map.whenReady(() => {
+    loading.classList.add("fade");
+    setTimeout(() => loading.style.display = "none", 420);
+  });
+
+  /* ── STORAGE ─────────────────────────────────────── */
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      shops = Array.isArray(parsed.shops) ? parsed.shops : [];
+      return true;
+    } catch { return false; }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 3, shops }));
+  }
+
+  function initData() {
+    const ok = load();
+    if (!ok || !shops.length) { shops = JSON.parse(JSON.stringify(DEMO_SHOPS)); save(); }
+  }
+
+  /* ── TOAST ───────────────────────────────────────── */
+  let toastTimer;
+  function showToast(msg, dur = 1800) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), dur);
+  }
+
+  /* ── STATUS ──────────────────────────────────────── */
+  let statusTimer;
+  function setStatus(msg, dur = 0) {
+    statusBadge.textContent = msg;
+    statusBadge.classList.remove("hide");
+    clearTimeout(statusTimer);
+    if (dur) statusTimer = setTimeout(() => statusBadge.classList.add("hide"), dur);
+  }
+
+  /* ── CATEGORIES UI ───────────────────────────────── */
+  function buildChips() {
+    chipRow.innerHTML = "";
+    const all = { id: "All", emo: "🗂", color: "#4f8cff" };
+    [all, ...CATEGORIES].forEach(cat => {
+      const btn = document.createElement("button");
+      btn.className = "chip" + (selectedCat === cat.id ? " active" : "");
+      btn.innerHTML = `<span>${cat.emo}</span>${cat.id}`;
+      btn.addEventListener("click", () => {
+        selectedCat = cat.id;
+        buildChips();
+        syncMarkers();
+        closeSheet();
+      });
+      chipRow.appendChild(btn);
+    });
+  }
+
+  function buildCatGrid() {
+    catGrid.innerHTML = "";
+    CATEGORIES.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.className = "cat-btn";
+      btn.dataset.catId = cat.id;
+      btn.style.setProperty("--cat-color", cat.color);
+      btn.style.setProperty("--cat-rgb", cat.rgb);
+      btn.innerHTML = `<span class="emo">${cat.emo}</span>${cat.id}`;
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("sel"));
+        btn.classList.add("sel");
+      });
+      catGrid.appendChild(btn);
+    });
+  }
+
+  function getSelectedFormCat() {
+    const sel = catGrid.querySelector(".cat-btn.sel");
+    return sel ? sel.dataset.catId : "Other";
+  }
+
+  function setFormCat(catId) {
+    document.querySelectorAll(".cat-btn").forEach(b => {
+      b.classList.toggle("sel", b.dataset.catId === catId);
+    });
+  }
+
+  /* ── MARKERS ─────────────────────────────────────── */
+  function makeIcon(shop, active) {
+    const cat = getCat(shop.category);
+    const cls = "mkr" + (active ? " sel" : "");
+    const html = `<div class="${cls}" style="background:${cat.color}" title="${shop.name}">${cat.emo}</div>`;
+    return L.divIcon({
+      className: "",
+      html,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18],
+      popupAnchor: [0, -20]
+    });
+  }
+
+  function getFiltered() {
+    const q = searchInput.value.trim().toLowerCase();
+    return shops.filter(s => {
+      const catOk = selectedCat === "All" || s.category === selectedCat;
+      if (!catOk) return false;
+      if (!q) return true;
+      return [s.name, s.upiId, s.phone, s.category, s.note]
+        .join(" ").toLowerCase().includes(q);
+    });
+  }
+
+  function syncMarkers() {
+    const filtered = getFiltered();
+    const visIds = new Set(filtered.map(s => s.id));
+
+    for (const [id, m] of markersMap) {
+      if (!visIds.has(id)) { map.removeLayer(m); markersMap.delete(id); }
+    }
+
+    filtered.forEach(shop => {
+      const active = selectedShop && selectedShop.id === shop.id;
+      const existing = markersMap.get(shop.id);
+      if (existing) {
+        existing.setLatLng([shop.lat, shop.lng]);
+        existing.setIcon(makeIcon(shop, active));
+      } else {
+        const m = L.marker([shop.lat, shop.lng], {
+          icon: makeIcon(shop, active),
+          title: shop.name
+        }).addTo(map).on("click", () => {
+          openSheet(shop);
+          map.panTo([shop.lat, shop.lng], { animate: true, duration: 0.35 });
+        });
+        markersMap.set(shop.id, m);
+      }
+    });
+
+    const n = filtered.length;
+    shopCount.textContent = `${n} shop${n !== 1 ? "s" : ""}`;
+    emptyHint.classList.toggle("show", n === 0);
+  }
+
+  function updateMarkerState(shopId, active) {
+    const shop = shops.find(s => s.id === shopId);
+    const m = markersMap.get(shopId);
+    if (shop && m) m.setIcon(makeIcon(shop, active));
+  }
+
+  /* ── SHEET ───────────────────────────────────────── */
+  function openSheet(shop) {
+    if (selectedShop) updateMarkerState(selectedShop.id, false);
+    selectedShop = shop;
+    updateMarkerState(shop.id, true);
+    showQr = false;
+    renderSheet();
+    sheet.classList.add("open");
+
+    const m = markersMap.get(shop.id);
+    if (m) map.panTo([shop.lat, shop.lng], { animate: true, duration: 0.4 });
+  }
+
+  function closeSheet() {
+    if (selectedShop) updateMarkerState(selectedShop.id, false);
+    selectedShop = null;
+    sheet.classList.remove("open");
+    if (qrInstance) { qrInstance.clear(); qrInstance = null; }
+  }
+
+  function renderSheet() {
+    if (!selectedShop) return;
+    const s = selectedShop;
+    const cat = getCat(s.category);
+    const upiLink = `upi://pay?pa=${encodeURIComponent(s.upiId)}&pn=${encodeURIComponent(s.name)}&cu=INR`;
+
+    let adminHtml = "";
+    if (isAdmin) {
+      adminHtml = `
+        <div class="admin-row">
+          <button class="abtn edit" id="editShopBtn"><span class="ico">✏️</span>Edit</button>
+          <button class="abtn del" id="delShopBtn"><span class="ico">🗑️</span>Delete</button>
+        </div>`;
+    }
+
+    let noteHtml = s.note ? `<div class="note-box">"${s.note}"</div>` : "";
+
+    let phoneRow = s.phone ? `
+      <div class="info-row">
+        <span class="info-label">Phone</span>
+        <span class="info-val">${s.phone}</span>
+        <button class="copy-mini" data-copy="${s.phone}" title="Copy">📋</button>
+      </div>` : "";
+
+    sheetBody.innerHTML = `
+      <div class="shop-header">
+        <div class="shop-icon" style="background:${cat.color}22;border:2px solid ${cat.color}33">
+          <span style="font-size:26px">${cat.emo}</span>
+        </div>
+        <div class="shop-info">
+          <h2 class="shop-name">${s.name}</h2>
+          <span class="shop-cat" style="background:${cat.color}22;color:${cat.color}">${cat.emo} ${s.category}</span>
+          <div class="visit-badge">👁 ${s.visitCount || 0} visits</div>
+        </div>
+      </div>
+
+      ${noteHtml}
+
+      <div class="info-grid">
+        <div class="info-row">
+          <span class="info-label">UPI ID</span>
+          <span class="info-val">${s.upiId || "—"}</span>
+          <button class="copy-mini" data-copy="${s.upiId}" title="Copy">📋</button>
+        </div>
+        ${phoneRow}
+        <div class="info-row">
+          <span class="info-label">Coords</span>
+          <span class="info-val" style="font-size:12px">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</span>
+        </div>
+      </div>
+
+      <div class="qr-wrap" id="qrSection" style="${showQr ? "" : "display:none"}">
+        <div class="qr-inner"><div id="qrCanvas"></div></div>
+        <div class="qr-label">Scan to pay via UPI</div>
+      </div>
+
+      <div class="action-grid three">
+        ${s.phone ? `<button class="abtn call" id="aCall"><span class="ico">📞</span>Call</button>` : ""}
+        <button class="abtn nav" id="aNav"><span class="ico">🧭</span>Navigate</button>
+        <button class="abtn share" id="aShare"><span class="ico">📤</span>Share</button>
+        <button class="abtn pay" id="aPay"><span class="ico">💸</span>Pay UPI</button>
+        <button class="abtn copy" id="aCopy"><span class="ico">📋</span>Copy UPI</button>
+        <button class="abtn qrtog" id="aQr"><span class="ico">📷</span>QR Code</button>
+      </div>
+
+      ${adminHtml}
+    `;
+
+    if (showQr && s.upiId) {
+      setTimeout(() => renderQr(upiLink), 50);
+    }
+
+    /* wire copy mini */
+    sheetBody.querySelectorAll(".copy-mini[data-copy]").forEach(btn => {
+      btn.addEventListener("click", () => { copyText(btn.dataset.copy); });
+    });
+
+    /* action buttons */
+    const aCall = $("aCall");
+    const aNav = $("aNav");
+    const aShare = $("aShare");
+    const aPay = $("aPay");
+    const aCopy = $("aCopy");
+    const aQr = $("aQr");
+    const editBtn = $("editShopBtn");
+    const delBtn = $("delShopBtn");
+
+    if (aCall) aCall.addEventListener("click", () => { incVisit(s.id); window.location.href = `tel:${s.phone}`; });
+
+    if (aNav) aNav.addEventListener("click", () => {
+      incVisit(s.id);
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`, "_blank");
+    });
+
+    if (aShare) aShare.addEventListener("click", async () => {
+      incVisit(s.id);
+      const text = `${s.name}\nCategory: ${s.category}\nUPI: ${s.upiId}${s.phone ? "\nPhone: "+s.phone : ""}${s.note ? "\n"+s.note : ""}`;
+      if (navigator.share) {
+        try { await navigator.share({ title: s.name, text }); return; } catch {}
+      }
+      copyText(text);
+    });
+
+    if (aPay) aPay.addEventListener("click", () => {
+      if (!s.upiId) return showToast("No UPI ID");
+      incVisit(s.id);
+      window.location.href = upiLink;
+    });
+
+    if (aCopy) aCopy.addEventListener("click", () => {
+      incVisit(s.id);
+      copyText(s.upiId);
+    });
+
+    if (aQr) aQr.addEventListener("click", () => {
+      showQr = !showQr;
+      const sec = $("qrSection");
+      if (showQr) {
+        sec.style.display = "";
+        setTimeout(() => renderQr(upiLink), 30);
+      } else {
+        sec.style.display = "none";
+        if (qrInstance) { qrInstance.clear(); qrInstance = null; }
+      }
+    });
+
+    if (editBtn) editBtn.addEventListener("click", () => openShopModal(s));
+    if (delBtn) delBtn.addEventListener("click", () => {
+      if (confirm(`Delete "${s.name}"? This cannot be undone.`)) {
+        shops = shops.filter(x => x.id !== s.id);
+        save();
+        const m = markersMap.get(s.id);
+        if (m) { map.removeLayer(m); markersMap.delete(s.id); }
+        closeSheet();
+        syncMarkers();
+        showToast("Shop deleted");
+      }
+    });
+  }
+
+  function renderQr(url) {
+    const el = $("qrCanvas");
+    if (!el) return;
+    el.innerHTML = "";
+    if (qrInstance) { qrInstance.clear(); qrInstance = null; }
+    try {
+      qrInstance = new QRCode(el, {
+        text: url,
+        width: 180,
+        height: 180,
+        colorDark: "#111",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } catch (e) { el.textContent = url; }
+  }
+
+  /* ── VISIT COUNT ─────────────────────────────────── */
+  function incVisit(id) {
+    const s = shops.find(x => x.id === id);
+    if (s) {
+      s.visitCount = (s.visitCount || 0) + 1;
+      save();
+      if (selectedShop && selectedShop.id === id) {
+        const vb = sheetBody.querySelector(".visit-badge");
+        if (vb) vb.textContent = `👁 ${s.visitCount} visits`;
+      }
+    }
+  }
+
+  /* ── COPY ────────────────────────────────────────── */
+  function copyText(text) {
+    if (!text || text === "—") return showToast("Nothing to copy");
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text)
+        .then(() => showToast("✓ Copied!"))
+        .catch(() => { fallbackCopy(text); });
+    } else { fallbackCopy(text); }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast("✓ Copied!");
+  }
+
+  /* ── MAP LAYERS ──────────────────────────────────── */
+  function setLayer(kind) {
+    [darkTile, streetTile, satTile].forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
+    if (kind === "street") streetTile.addTo(map);
+    else if (kind === "sat") satTile.addTo(map);
+    else darkTile.addTo(map);
+    mapLayer = kind;
+    mapBtn.classList.toggle("active", kind === "street");
+    satBtn.classList.toggle("active", kind === "sat");
+    setStatus(kind === "dark" ? "Dark map" : kind === "street" ? "Street map" : "Satellite", 2500);
+  }
+
+  /* ── GPS ─────────────────────────────────────────── */
+  function locate() {
+    if (!navigator.geolocation) return setStatus("GPS not supported.");
+    setStatus("Getting GPS…");
+
+    navigator.geolocation.getCurrentPosition(pos => {
+      const ll = [pos.coords.latitude, pos.coords.longitude];
+      map.flyTo(ll, 17, { duration: 0.9 });
+      placeGpsDot(ll, pos.coords.accuracy);
+      setStatus("GPS on — blue dot is you", 4000);
+    }, () => {
+      setStatus("GPS blocked — check permissions");
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 3000 });
+
+    if (gpsWatch) navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch = navigator.geolocation.watchPosition(pos => {
+      const ll = [pos.coords.latitude, pos.coords.longitude];
+      placeGpsDot(ll, pos.coords.accuracy);
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 3000 });
+  }
+
+  function placeGpsDot(ll, acc) {
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="gps-dot"></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7]
+    });
+    if (!gpsMarker) {
+      gpsMarker = L.marker(ll, { icon, zIndexOffset: 1000 }).addTo(map);
+    } else gpsMarker.setLatLng(ll);
+
+    const r = Math.min(acc || 30, 300);
+    if (!gpsCircle) {
+      gpsCircle = L.circle(ll, {
+        radius: r, color: "#4f8cff", weight: 1.5,
+        fillColor: "#4f8cff", fillOpacity: 0.08
+      }).addTo(map);
+    } else gpsCircle.setLatLng(ll).setRadius(r);
+  }
+
+  /* ── LONG PRESS ──────────────────────────────────── */
+  function evPoint(e) {
+    const oe = e.originalEvent || e;
+    const src = oe.touches ? oe.touches[0] : (oe.changedTouches ? oe.changedTouches[0] : oe);
+    return src ? { x: src.clientX, y: src.clientY } : { x: 0, y: 0 };
+  }
+
+  map.on("mousedown touchstart", e => {
+    clearTimeout(pressTimer);
+    pressMoved = false;
+    pressStart = evPoint(e);
+    const latlng = e.latlng;
+    crosshair.classList.add("show");
+    pressTimer = setTimeout(() => {
+      if (!pressMoved) openShopModal(null, latlng);
+    }, 550);
+  });
+
+  map.on("mousemove touchmove", e => {
+    if (!pressStart) return;
+    const p = evPoint(e);
+    const dx = p.x - pressStart.x, dy = p.y - pressStart.y;
+    if (Math.sqrt(dx*dx + dy*dy) > 8) {
+      pressMoved = true;
+      clearTimeout(pressTimer);
+      crosshair.classList.remove("show");
+    }
+  });
+
+  map.on("mouseup touchend touchcancel", () => {
+    clearTimeout(pressTimer);
+    pressStart = null;
+    crosshair.classList.remove("show");
+  });
+
+  map.on("click", () => {
+    if (selectedShop) closeSheet();
+  });
+
+  map.on("contextmenu", e => {
+    e.originalEvent.preventDefault();
+    openShopModal(null, e.latlng);
+  });
+
+  /* ── ADD/EDIT MODAL ──────────────────────────────── */
+  function openShopModal(shopOrNull, latlng) {
+    editingShop = shopOrNull;
+    addingLatLng = latlng || null;
+
+    shopModalTitle.textContent = shopOrNull ? "Edit Shop" : "Add Shop";
+    shopSave.textContent = shopOrNull ? "Save Changes" : "Add Shop";
+
+    const s = shopOrNull;
+    $("fName").value = s ? s.name : "";
+    $("fUpi").value = s ? s.upiId : "";
+    $("fPhone").value = s ? s.phone : "";
+    $("fNote").value = s ? s.note : "";
+
+    const lat = s ? s.lat : (latlng ? latlng.lat : DEFAULT_CENTER[0]);
+    const lng = s ? s.lng : (latlng ? latlng.lng : DEFAULT_CENTER[1]);
+    $("fLat").value = lat.toFixed(6);
+    $("fLng").value = lng.toFixed(6);
+
+    if (latlng) {
+      coordHint.textContent = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    } else if (!s) {
+      coordHint.textContent = "Long-press map to pick location";
+    } else {
+      coordHint.textContent = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    }
+
+    setFormCat(s ? s.category : "Other");
+    shopBackdrop.classList.add("show");
+    setTimeout(() => $("fName").focus(), 250);
+  }
+
+  function closeShopModal() {
+    shopBackdrop.classList.remove("show");
+    editingShop = null;
+    addingLatLng = null;
+  }
+
+  function saveShopModal() {
+    const name = $("fName").value.trim();
+    const upi = $("fUpi").value.trim();
+    const phone = $("fPhone").value.trim();
+    const note = $("fNote").value.trim();
+    const lat = parseFloat($("fLat").value);
+    const lng = parseFloat($("fLng").value);
+    const category = getSelectedFormCat();
+
+    if (!name) { showToast("Shop name is required"); $("fName").focus(); return; }
+    if (!upi) { showToast("UPI ID is required"); $("fUpi").focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+$/.test(upi)) { showToast("Invalid UPI ID format"); $("fUpi").focus(); return; }
+    if (phone && !/^[\d\s+\-]{6,20}$/.test(phone)) { showToast("Invalid phone number"); $("fPhone").focus(); return; }
+    if (isNaN(lat) || isNaN(lng)) { showToast("Invalid coordinates"); return; }
+
+    if (editingShop) {
+      Object.assign(editingShop, { name, upiId: upi, phone, note, category, lat, lng });
+      save();
+      syncMarkers();
+      if (selectedShop && selectedShop.id === editingShop.id) {
+        selectedShop = editingShop;
+        renderSheet();
+      }
+      showToast("✓ Changes saved");
+    } else {
+      const shop = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `s_${Date.now()}`,
+        name, upiId: upi, phone, note, category,
+        lat, lng, visitCount: 0, createdAt: Date.now()
+      };
+      shops.unshift(shop);
+      save();
+      syncMarkers();
+      openSheet(shop);
+      map.flyTo([lat, lng], 17, { duration: 0.7 });
+      showToast("✓ Shop added!");
+    }
+
+    closeShopModal();
+  }
+
+  /* ── ADMIN / PIN ─────────────────────────────────── */
+  function openPinModal() {
+    pinRow.querySelectorAll(".pin-digit").forEach(i => { i.value = ""; i.classList.remove("error"); });
+    pinError.textContent = "";
+    pinBackdrop.classList.add("show");
+    setTimeout(() => pinRow.querySelector(".pin-digit").focus(), 200);
+  }
+
+  function closePinModal() {
+    pinBackdrop.classList.remove("show");
+  }
+
+  function toggleAdmin() {
+    if (isAdmin) {
+      isAdmin = false;
+      adminBtn.classList.remove("admin-on");
+      adminBtn.title = "Admin mode";
+      showToast("Admin mode off");
+      if (selectedShop) renderSheet();
+    } else {
+      openPinModal();
+    }
+  }
+
+  /* PIN input wiring */
+  const pinDigits = pinRow.querySelectorAll(".pin-digit");
+  pinDigits.forEach((inp, i) => {
+    inp.addEventListener("input", () => {
+      inp.value = inp.value.replace(/\D/g, "").slice(-1);
+      inp.classList.remove("error");
+      pinError.textContent = "";
+      if (inp.value && i < pinDigits.length - 1) pinDigits[i+1].focus();
+      if (i === pinDigits.length - 1 && inp.value) checkPin();
+    });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Backspace" && !inp.value && i > 0) pinDigits[i-1].focus();
+    });
+    inp.addEventListener("paste", e => {
+      e.preventDefault();
+      const txt = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
+      if (txt.length >= 4) {
+        pinDigits.forEach((d, j) => { d.value = txt[j] || ""; });
+        checkPin();
+      }
+    });
+  });
+
+  function checkPin() {
+    const pin = Array.from(pinDigits).map(d => d.value).join("");
+    if (pin.length < 4) return;
+    if (pin === ADMIN_PIN) {
+      isAdmin = true;
+      adminBtn.classList.add("admin-on");
+      adminBtn.title = "Admin: ON";
+      closePinModal();
+      showToast("🛡 Admin mode ON");
+      if (selectedShop) renderSheet();
+    } else {
+      pinDigits.forEach(d => { d.value = ""; d.classList.add("error"); });
+      pinRow.classList.add("shake");
+      pinError.textContent = "Incorrect PIN. Try again.";
+      setTimeout(() => { pinRow.classList.remove("shake"); pinDigits[0].focus(); }, 480);
+    }
+  }
+
+  /* ── SEARCH ──────────────────────────────────────── */
+  let searchTimer;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      syncMarkers();
+      if (selectedShop && !getFiltered().some(s => s.id === selectedShop.id)) closeSheet();
+    }, 140);
+  });
+
+  /* ── EVENT LISTENERS ─────────────────────────────── */
+  mapBtn.addEventListener("click", () => setLayer(mapLayer === "street" ? "dark" : "street"));
+  satBtn.addEventListener("click", () => setLayer(mapLayer === "sat" ? "dark" : "sat"));
+  adminBtn.addEventListener("click", toggleAdmin);
+  locateFab.addEventListener("click", locate);
+  addFab.addEventListener("click", () => {
+    if (!isAdmin) {
+      showToast("Enable admin mode first");
+      openPinModal();
+      return;
+    }
+    const c = map.getCenter();
+    openShopModal(null, c);
+  });
+
+  pinClose.addEventListener("click", closePinModal);
+  pinBackdrop.addEventListener("click", e => { if (e.target === pinBackdrop) closePinModal(); });
+
+  shopClose.addEventListener("click", closeShopModal);
+  shopCancel.addEventListener("click", closeShopModal);
+  shopSave.addEventListener("click", saveShopModal);
+  shopBackdrop.addEventListener("click", e => { if (e.target === shopBackdrop) closeShopModal(); });
+
+  /* Swipe sheet down to close */
+  let touchStartY = 0;
+  sheet.addEventListener("touchstart", e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+  sheet.addEventListener("touchend", e => {
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (dy > 80) closeSheet();
+  }, { passive: true });
+
+  /* ── INIT ────────────────────────────────────────── */
+  initData();
+  buildChips();
+  buildCatGrid();
+  syncMarkers();
+
+  /* Auto-locate on start */
+  if (navigator.geolocation) {
+    setTimeout(locate, 800);
+  }
+
+  /* keyboard ESC */
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { closeSheet(); closeShopModal(); closePinModal(); }
+  });
+
+})();
+</script>
+</body>
 </html>
