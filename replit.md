@@ -33,27 +33,16 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 ### Architecture
 - **Single file**: Pure HTML/CSS/JS — `artifacts/pay-elaka/index.html` (served by Vite dev server)
 - **No backend, no framework**: Vanilla JS, no React/Vue/Angular
-- **Map**: Leaflet (CDN) with CartoDB Dark Matter tiles
+- **Map**: Leaflet (CDN) with CartoDB Voyager tiles (Apple Maps-style light)
 - **QR Codes**: qrcodejs (CDN) for UPI QR generation
-- **Storage**: localStorage under key `payelaka_v3`
+- **Storage**: localStorage under key `payelaka_v4`
 
-### Key Features
-- Full-screen dark map with colored emoji markers per category (8 categories)
-- Glassmorphism dark-theme search bar + scrollable category filter chips
-- Slide-up bottom sheet with shop detail, QR code, all actions
-- Action buttons: Call, Navigate (Google Maps), Share (Web Share API), Pay UPI, Copy UPI, QR Code
-- Admin mode (PIN: 1234) — 4-digit PIN modal → unlock add/edit/delete
-- Long-press map to add shop at that location; right-click also works
-- + FAB requires admin mode (prompts PIN if not active)
-- 5 demo shops preloaded in Lalmonirhat, Bangladesh on first load
-- Visit count tracking per shop
-- Map/Street/Satellite toggle
-- GPS locate with pulsing blue dot + accuracy circle
-- Swipe-down gesture to dismiss sheet
-- Toast notifications, ESC key support
-
-### Admin PIN
-`1234`
+### Design Philosophy — Apple Minimal
+- Full-screen map, zero chrome — only two FABs visible (locate + add)
+- Tap a pin → bottom sheet slides up: shop name, UPI ID, QR code, Pay/Copy
+- Long-press map → modal with just Name + UPI ID to add a shop
+- Auto-GPS on load with smooth flyTo and pulsing blue dot
+- Swipe sheet down to dismiss; ESC closes everything
 
 ### Files
 - `artifacts/pay-elaka/index.html` — Complete self-contained app (HTML + CSS + JS)
