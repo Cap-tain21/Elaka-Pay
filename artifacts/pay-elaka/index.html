@@ -4,211 +4,557 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PayElaka</title>
+
+  <link rel="preconnect" href="https://unpkg.com">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  <script src="https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"></script>
 
-    html, body {
-      width: 100%; height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
-      -webkit-font-smoothing: antialiased;
-      overflow: hidden;
-      background: #f2f2f7;
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    /* ─── MAP ──────────────────────────────────── */
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f2f2f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
     #map {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #f2f2f7;
       z-index: 0;
     }
-    .leaflet-control-container { display: none; }
 
-    /* ─── LOCATE FAB ───────────────────────────── */
-    #locateBtn {
+    .leaflet-control-container,
+    .leaflet-top,
+    .leaflet-bottom {
+      display: none;
+    }
+
+    .leaflet-container {
+      background: #f2f2f7;
+      outline: none;
+    }
+
+    /* ── SEARCH PILL ── */
+    #searchContainer {
       position: fixed;
-      right: 16px;
-      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-      z-index: 100;
-      width: 46px; height: 46px;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      width: calc(100% - 32px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+    .search-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.98);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 999px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.05);
+      padding: 0 8px 0 16px;
+      height: 44px;
+      border: 1px solid rgba(0,122,255,0.2);
+    }
+    .search-pill i {
+      color: #8e8e93;
+      font-size: 16px;
+      margin-right: 8px;
+    }
+    .search-pill input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 500;
+      color: #1c1c1e;
+      outline: none;
+      padding: 8px 0;
+      min-width: 0;
+    }
+    .search-pill input::placeholder {
+      color: #aeaeb2;
+      font-weight: 400;
+    }
+    .clear-search {
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
-      background: rgba(255,255,255,0.95);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.06);
       border: none;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1);
-      backdrop-filter: blur(20px);
       cursor: pointer;
-      display: grid; place-items: center;
-      transition: transform 0.15s, box-shadow 0.15s;
+      color: #666;
+      font-size: 14px;
+      transition: background 0.15s;
+      margin-left: 4px;
+      visibility: hidden;
     }
-    #locateBtn:active { transform: scale(0.92); }
-    #locateBtn svg { width: 22px; height: 22px; }
+    .clear-search.visible {
+      visibility: visible;
+    }
+    .clear-search:active {
+      background: rgba(0,0,0,0.12);
+    }
 
-    /* ─── ADD FAB ──────────────────────────────── */
-    #addBtn {
+    /* ── MAP LAYER TOGGLE BUTTON ── */
+    #layerToggleBtn {
       position: fixed;
       right: 16px;
-      bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-      z-index: 100;
-      width: 56px; height: 56px;
-      border-radius: 18px;
-      background: #007AFF;
+      bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+      z-index: 121;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.96);
+      box-shadow: 0 3px 18px rgba(0,0,0,0.14), 0 1px 4px rgba(0,0,0,0.06);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: none;
-      box-shadow: 0 4px 20px rgba(0,122,255,0.4), 0 2px 6px rgba(0,0,0,0.15);
+      display: grid;
+      place-items: center;
       cursor: pointer;
-      display: grid; place-items: center;
-      transition: transform 0.15s, box-shadow 0.15s;
+      color: #007AFF;
+      font-size: 20px;
+      transition: transform 0.14s ease;
     }
-    #addBtn:active { transform: scale(0.93); box-shadow: 0 2px 10px rgba(0,122,255,0.3); }
-    #addBtn svg { width: 24px; height: 24px; }
+    #layerToggleBtn:active { transform: scale(0.94); }
 
-    /* ─── GPS DOT ──────────────────────────────── */
+    /* ── MARKER STYLE ── */
+    .map-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateZ(0);
+      will-change: transform;
+      cursor: pointer;
+    }
+
+    .pin-outer {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #007AFF;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.1);
+      transition: all 0.18s ease;
+    }
+
+    .pin-inner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      color: #007AFF;
+      font-size: 14px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);
+    }
+
+    .map-pin.active .pin-outer {
+      width: 40px;
+      height: 40px;
+      box-shadow: 0 6px 22px rgba(0,122,255,0.45), 0 0 0 3px rgba(255,255,255,0.8);
+    }
+    .map-pin.active .pin-inner {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+    }
+
+    .pin-shadow {
+      width: 8px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.2);
+      margin-top: 2px;
+      filter: blur(2px);
+    }
+
+    .leaflet-tooltip {
+      background: rgba(255,255,255,0.96);
+      border: none;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-weight: 700;
+      color: #1c1c1e;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid rgba(0,122,255,0.2);
+      transition: none;
+    }
+    .leaflet-tooltip::before {
+      display: none;
+    }
+
+    /* GPS dot */
     .my-dot {
-      width: 16px; height: 16px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: #007AFF;
       border: 2.5px solid #fff;
-      box-shadow: 0 0 0 0 rgba(0,122,255,0.4);
+      box-shadow: 0 0 0 0 rgba(0,122,255,0.35);
       animation: sonar 2.2s ease-out infinite;
+      transform: translateZ(0);
     }
     @keyframes sonar {
-      0%   { box-shadow: 0 0 0 0 rgba(0,122,255,0.4); }
+      0%   { box-shadow: 0 0 0 0 rgba(0,122,255,0.38); }
       70%  { box-shadow: 0 0 0 12px rgba(0,122,255,0); }
       100% { box-shadow: 0 0 0 0 rgba(0,122,255,0); }
     }
 
-    /* ─── SHOP MARKER ──────────────────────────── */
-    .pin {
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      background: #007AFF;
-      border: 2px solid #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+    /* ── BUTTONS ── */
+    #locateBtn,
+    #addBtn {
+      position: fixed;
+      right: 16px;
+      z-index: 120;
+      border: none;
+      display: grid;
+      place-items: center;
       cursor: pointer;
-      transition: transform 0.15s;
-    }
-    .pin.active {
-      width: 18px; height: 18px;
-      background: #FF3B30;
-      border-width: 2.5px;
-      transform: scale(1.1);
+      transform: translateZ(0);
+      will-change: transform;
     }
 
-    /* ─── BOTTOM SHEET ─────────────────────────── */
+    #locateBtn {
+      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.96);
+      box-shadow: 0 3px 18px rgba(0,0,0,0.14), 0 1px 4px rgba(0,0,0,0.06);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    #locateBtn:active { transform: scale(0.94); }
+
+    #addBtn {
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      background: #007AFF;
+      box-shadow: 0 8px 26px rgba(0,122,255,0.36), 0 2px 8px rgba(0,0,0,0.12);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    #addBtn:active {
+      transform: scale(0.95);
+      box-shadow: 0 4px 14px rgba(0,122,255,0.26);
+    }
+
+    /* ── BOTTOM SHEET ── */
     #sheet {
       position: fixed;
-      left: 0; right: 0;
+      left: 0;
+      right: 0;
       bottom: 0;
-      z-index: 200;
+      z-index: 220;
       background: rgba(255,255,255,0.98);
-      backdrop-filter: blur(40px) saturate(180%);
-      -webkit-backdrop-filter: blur(40px) saturate(180%);
+      backdrop-filter: blur(34px) saturate(180%);
+      -webkit-backdrop-filter: blur(34px) saturate(180%);
       border-radius: 22px 22px 0 0;
-      box-shadow: 0 -1px 0 rgba(0,0,0,0.06), 0 -8px 32px rgba(0,0,0,0.10);
+      box-shadow: 0 -1px 0 rgba(0,0,0,0.05), 0 -10px 34px rgba(0,0,0,0.09);
       padding-bottom: env(safe-area-inset-bottom, 16px);
-      transform: translateY(100%);
-      transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+      transform: translateY(102%);
+      transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
       will-change: transform;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
     #sheet.up { transform: translateY(0); }
 
-    .handle-bar {
-      display: flex; justify-content: center;
-      padding: 10px 0 6px;
+    .sheet-grab {
+      flex-shrink: 0;
+      padding: 10px 0 8px;
+      display: flex;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
     }
-    .handle-bar::before {
+    .sheet-grab::before {
       content: "";
-      width: 36px; height: 4px;
-      border-radius: 2px;
+      width: 42px;
+      height: 4px;
+      border-radius: 999px;
       background: rgba(0,0,0,0.12);
     }
 
-    .sheet-inner { padding: 4px 20px 20px; }
+    .sheet-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scroll-behavior: smooth;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      padding: 4px 20px 14px;
+    }
+    .sheet-scroll::-webkit-scrollbar { display: none; }
 
     .shop-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
+      gap: 12px;
     }
     .shop-name {
       font-size: 22px;
-      font-weight: 700;
+      font-weight: 800;
       color: #1c1c1e;
       letter-spacing: -0.03em;
       line-height: 1.15;
+      flex: 1;
+      min-width: 0;
     }
     .close-x {
-      width: 30px; height: 30px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       background: rgba(0,0,0,0.07);
       border: none;
       cursor: pointer;
-      display: grid; place-items: center;
+      display: grid;
+      place-items: center;
       color: #666;
       font-size: 15px;
       flex-shrink: 0;
-      transition: background 0.15s;
+      transition: background 0.15s, transform 0.12s;
     }
     .close-x:active { background: rgba(0,0,0,0.14); transform: scale(0.9); }
 
-    .upi-text {
-      font-size: 14px;
-      font-weight: 500;
-      color: #6e6e73;
-      font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
-      margin-bottom: 18px;
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 10px 0 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      margin-bottom: 12px;
+    }
+    .cat-pill i { font-size: 10px; }
+    .cat-home    { background: rgba(0,122,255,0.12);   color: #007AFF; }
+    .cat-shop    { background: rgba(255,149,0,0.12);   color: #c97900; }
+    .cat-market  { background: rgba(175,82,222,0.12);  color: #8e44bb; }
+    .cat-food    { background: rgba(255,59,48,0.12);   color: #d12e26; }
+    .cat-service { background: rgba(52,199,89,0.12);   color: #1f8f45; }
+
+    .section {
+      margin-bottom: 14px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .section-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(0,0,0,0.05);
+      color: #1c1c1e;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 900;
+      color: #8e8e93;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
     }
 
-    /* QR */
-    .qr-block {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 18px;
+    .details-card {
+      background: rgba(0,0,0,0.03);
+      border-radius: 18px;
+      overflow: hidden;
     }
+    .detail-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+    }
+    .detail-row + .detail-row {
+      border-top: 1px solid rgba(0,0,0,0.06);
+    }
+    .detail-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #8e8e93;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      width: 42px;
+      flex-shrink: 0;
+    }
+    .detail-value {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1c1c1e;
+      word-break: break-all;
+      line-height: 1.3;
+    }
+    .detail-value.mono {
+      font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 13px;
+    }
+
+    .mini-btn {
+      border: none;
+      cursor: pointer;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform 0.12s, opacity 0.12s;
+      flex-shrink: 0;
+    }
+    .mini-btn:active { transform: scale(0.96); opacity: 0.75; }
+    .call-btn  { background: rgba(52,199,89,0.12);  color: #1f8f45; }
+    .copy-btn  { background: rgba(0,122,255,0.10);  color: #007AFF; }
+    .delete-shop-btn {
+      background: rgba(255,59,48,0.12);
+      color: #ff3b30;
+      margin-left: 8px;
+    }
+
     .qr-card {
       padding: 14px;
       background: #fff;
-      border-radius: 16px;
-      box-shadow: 0 1px 0 rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.08);
+      border-radius: 18px;
+      box-shadow: 0 1px 0 rgba(0,0,0,0.06), 0 6px 18px rgba(0,0,0,0.08);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 210px;
+      overflow: hidden;
+    }
+    .qr-image {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      display: block;
+      border-radius: 14px;
+      background: #fff;
     }
     #qrEl { display: block; line-height: 0; }
+    .qr-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #6e6e73;
+      line-height: 1.35;
+      text-align: center;
+    }
 
-    /* Action buttons */
-    .btns {
+    .action-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
+      margin-top: 10px;
     }
-    .btn {
-      height: 50px;
-      border-radius: 14px;
+    .action-row.two   { grid-template-columns: repeat(2, 1fr); }
+    .action-row.three { grid-template-columns: repeat(3, 1fr); }
+
+    .upload-btn, .delete-btn, .replace-btn {
+      height: 44px;
       border: none;
-      font-size: 15px;
-      font-weight: 600;
-      font-family: inherit;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 800;
       cursor: pointer;
-      letter-spacing: -0.01em;
-      transition: opacity 0.15s, transform 0.12s;
+      transition: transform 0.12s, opacity 0.12s;
     }
-    .btn:active { opacity: 0.7; transform: scale(0.97); }
-    .btn-pay {
+    .upload-btn:active,
+    .delete-btn:active,
+    .replace-btn:active { transform: scale(0.98); opacity: 0.78; }
+    .upload-btn  { background: rgba(0,122,255,0.10); color: #007AFF; }
+    .delete-btn  { background: rgba(255,59,48,0.12); color: #ff3b30; }
+    .replace-btn { background: rgba(0,0,0,0.06);     color: #1c1c1e; }
+
+    .hidden { display: none !important; }
+
+    .pay-footer {
+      flex-shrink: 0;
+      padding: 12px 20px 20px;
+      background: linear-gradient(to top, rgba(255,255,255,0.98), rgba(255,255,255,0.82));
+      border-top: 1px solid rgba(0,0,0,0.04);
+    }
+    .pay-btn {
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: 16px;
       background: #007AFF;
       color: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0,122,255,0.28);
+      transition: transform 0.12s, opacity 0.12s;
     }
-    .btn-copy {
-      background: rgba(0,122,255,0.1);
-      color: #007AFF;
+    .pay-btn:active { transform: scale(0.97); opacity: 0.78; }
+    .pay-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
     }
 
-    /* ─── MODAL ────────────────────────────────── */
-    #overlay {
+    .note {
+      font-size: 12px;
+      color: #6e6e73;
+      text-align: center;
+      margin-top: 10px;
+      line-height: 1.35;
+    }
+
+    /* ── MODAL ── */
+    #overlay,
+    #qrPickerOverlay {
       position: fixed;
       inset: 0;
       z-index: 300;
       background: rgba(0,0,0,0.35);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: flex;
       align-items: flex-end;
       justify-content: center;
@@ -217,48 +563,61 @@
       pointer-events: none;
       transition: opacity 0.2s;
     }
-    #overlay.show {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    #overlay.show,
+    #qrPickerOverlay.show { opacity: 1; pointer-events: auto; }
 
-    .modal {
+    .modal, .picker {
       width: min(100%, 480px);
       background: rgba(255,255,255,0.99);
-      border-radius: 22px;
+      border-radius: 22px 22px 0 0;
       overflow: hidden;
       box-shadow: 0 16px 48px rgba(0,0,0,0.2);
       transform: translateY(16px);
       transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
     }
-    #overlay.show .modal { transform: translateY(0); }
+    #overlay.show .modal,
+    #qrPickerOverlay.show .picker { transform: translateY(0); }
 
-    .modal-head {
+    .modal-head, .picker-head {
       padding: 18px 18px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid rgba(0,0,0,0.07);
+      flex-shrink: 0;
     }
-    .modal-title {
+    .modal-title, .picker-title {
       font-size: 17px;
-      font-weight: 700;
+      font-weight: 800;
       color: #1c1c1e;
       letter-spacing: -0.02em;
     }
 
-    .modal-body { padding: 16px 18px 0; }
+    .modal-body, .picker-body {
+      padding: 16px 18px 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex: 1;
+    }
+    .modal-body::-webkit-scrollbar,
+    .picker-body::-webkit-scrollbar { display: none; }
+
     .modal-foot {
       padding: 14px 18px 18px;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
+      flex-shrink: 0;
     }
 
     .inp-wrap { margin-bottom: 12px; }
     .inp-label {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       color: #8e8e93;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -270,7 +629,7 @@
       height: 46px;
       padding: 0 14px;
       border-radius: 12px;
-      border: 1.5px solid rgba(0,0,0,0.1);
+      border: 1.5px solid rgba(0,0,0,0.10);
       background: rgba(0,0,0,0.03);
       font-size: 15px;
       font-weight: 500;
@@ -278,20 +637,109 @@
       color: #1c1c1e;
       outline: none;
       transition: border-color 0.15s, background 0.15s;
+      appearance: none;
+      -webkit-appearance: none;
     }
     .inp:focus {
       border-color: #007AFF;
       background: rgba(0,122,255,0.03);
     }
     .inp::placeholder { color: #aeaeb2; }
-    .inp.upi-inp { font-family: "SF Mono", "Fira Code", ui-monospace, monospace; font-size: 14px; }
+    .inp.upi-inp {
+      font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 14px;
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .cat-opt {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 10px 4px 8px;
+      border-radius: 14px;
+      border: 2px solid rgba(0,0,0,0.08);
+      background: rgba(0,0,0,0.03);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+      user-select: none;
+    }
+    .cat-opt:active { transform: scale(0.95); }
+    .cat-opt.selected {
+      border-color: var(--c);
+      background: color-mix(in srgb, var(--c) 10%, transparent);
+    }
+    .cat-opt-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--c);
+      color: #fff;
+      font-size: 13px;
+      transition: transform 0.12s;
+    }
+    .cat-opt.selected .cat-opt-icon {
+      transform: scale(1.1);
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--c) 45%, transparent);
+    }
+    .cat-opt-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #6e6e73;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+    .cat-opt.selected .cat-opt-label {
+      color: var(--c);
+    }
+
+    .upload-box { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+    .upload-preview {
+      display: none;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(0,0,0,0.03);
+    }
+    .upload-preview.show { display: flex; }
+    .upload-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #fff;
+      flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .upload-meta { min-width: 0; flex: 1; }
+    .upload-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1c1c1e;
+      margin-bottom: 2px;
+    }
+    .upload-sub {
+      font-size: 12px;
+      color: #6e6e73;
+      word-break: break-word;
+      line-height: 1.35;
+    }
 
     .btn-cancel {
       height: 50px;
       border-radius: 14px;
       border: none;
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
       font-family: inherit;
       cursor: pointer;
       background: rgba(0,0,0,0.06);
@@ -304,7 +752,7 @@
       border-radius: 14px;
       border: none;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 800;
       font-family: inherit;
       cursor: pointer;
       background: #007AFF;
@@ -314,7 +762,21 @@
     }
     .btn-save:active { opacity: 0.8; transform: scale(0.97); }
 
-    /* ─── TOAST ────────────────────────────────── */
+    .picker-body { padding-bottom: 18px; }
+    .picker-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .picker-btn {
+      height: 48px;
+      border: none;
+      border-radius: 14px;
+      background: rgba(0,122,255,0.10);
+      color: #007AFF;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.12s;
+    }
+    .picker-btn:active { transform: scale(0.98); opacity: 0.78; }
+
     #toast {
       position: fixed;
       bottom: calc(100px + env(safe-area-inset-bottom, 0px));
@@ -333,48 +795,140 @@
       white-space: nowrap;
       box-shadow: 0 4px 16px rgba(0,0,0,0.25);
     }
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: #f2f2f7;
+      display: grid;
+      place-items: center;
+      transition: opacity 0.25s ease;
+    }
+    #loading.hide { opacity: 0; pointer-events: none; }
+    .loading-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      color: #3a3a3c;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 3px solid rgba(0,122,255,0.18);
+      border-top-color: #007AFF;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .small-note {
+      font-size: 12px;
+      color: #6e6e73;
+      line-height: 1.35;
+      margin-top: -4px;
+      margin-bottom: 12px;
     }
   </style>
 </head>
 <body>
 
+<div id="loading">
+  <div class="loading-card">
+    <div class="spinner"></div>
+    <div>Loading map…</div>
+  </div>
+</div>
+
 <div id="map"></div>
 
-<button id="locateBtn" title="My location">
-  <svg viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="3"/>
-    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
-    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" stroke="none" fill="rgba(0,122,255,0.15)"/>
+<!-- SEARCH PILL -->
+<div id="searchContainer">
+  <div class="search-pill">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search shops…" autocomplete="off" spellcheck="false" />
+    <button class="clear-search" id="clearSearchBtn"><i class="fas fa-times"></i></button>
+  </div>
+</div>
+
+<!-- MAP LAYER TOGGLE BUTTON -->
+<button id="layerToggleBtn" title="Switch map style">
+  <i class="fas fa-layer-group"></i>
+</button>
+
+<button id="locateBtn" title="My location" aria-label="My location">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" stroke="none" fill="rgba(0,122,255,0.14)"></path>
   </svg>
 </button>
 
-<button id="addBtn" title="Add shop">
-  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
-    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+<button id="addBtn" title="Add shop" aria-label="Add shop">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+    <line x1="12" y1="5" x2="12" y2="19"></line>
+    <line x1="5" y1="12" x2="19" y2="12"></line>
   </svg>
 </button>
 
 <!-- BOTTOM SHEET -->
 <div id="sheet">
-  <div class="handle-bar"></div>
-  <div class="sheet-inner">
+  <div class="sheet-grab" id="sheetGrab"></div>
+  <div class="sheet-scroll" id="sheetScroll">
     <div class="shop-row">
       <div class="shop-name" id="sName">—</div>
-      <button class="close-x" id="closeSheet">✕</button>
-    </div>
-    <div class="upi-text" id="sUpi">—</div>
-    <div class="qr-block">
-      <div class="qr-card">
-        <div id="qrEl"></div>
+      <div style="display: flex; gap: 6px;">
+        <button class="close-x delete-shop-btn hidden" id="deleteShopBtn" title="Delete shop">🗑️</button>
+        <button class="close-x" id="closeSheet">✕</button>
       </div>
     </div>
-    <div class="btns">
-      <button class="btn btn-pay" id="btnPay">Pay UPI</button>
-      <button class="btn btn-copy" id="btnCopy">Copy ID</button>
+    <div id="sCatPill" class="cat-pill cat-shop">
+      <i class="fas fa-store"></i>
+      <span id="sCatLabel">Shop</span>
     </div>
+    <div class="section">
+      <div class="section-head">
+        <div class="section-badge">i</div>
+        <div class="section-title">Details</div>
+      </div>
+      <div class="details-card">
+        <div class="detail-row">
+          <div class="detail-label">Phone</div>
+          <div class="detail-value" id="sPhone">—</div>
+          <button class="mini-btn call-btn" id="btnCall">Call</button>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">UPI</div>
+          <div class="detail-value mono" id="sUpi">—</div>
+          <button class="mini-btn copy-btn" id="btnCopy">Copy</button>
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head">
+        <div class="section-badge">q</div>
+        <div class="section-title">QR</div>
+      </div>
+      <div class="qr-card" id="qrCard">
+        <div id="qrEl"></div>
+      </div>
+      <div id="qrStatus" class="qr-status"></div>
+      <div class="action-row three" id="sheetAddActions">
+        <button class="upload-btn" id="sheetAddBtn">Add QR</button>
+      </div>
+      <div class="action-row two hidden" id="sheetEditActions">
+        <button class="replace-btn" id="sheetReplaceBtn">Replace QR</button>
+        <button class="delete-btn" id="sheetDeleteBtn">Delete QR</button>
+      </div>
+      <div class="note">Ask QR owner for surety before paying.</div>
+    </div>
+  </div>
+  <div class="pay-footer">
+    <button class="pay-btn" id="btnPay">Pay Now</button>
   </div>
 </div>
 
@@ -391,8 +945,59 @@
         <input class="inp" id="mName" placeholder="e.g. Raju Chai Corner" autocomplete="off" />
       </div>
       <div class="inp-wrap">
+        <label class="inp-label">Phone Number</label>
+        <input class="inp" id="mPhone" placeholder="+91 98765 43210" autocomplete="off" inputmode="tel" />
+      </div>
+      <div class="inp-wrap">
+        <label class="inp-label">Category</label>
+        <div class="cat-grid" id="catGrid">
+          <div class="cat-opt" data-cat="home" style="--c:#007AFF" tabindex="0">
+            <div class="cat-opt-icon"><i class="fas fa-house"></i></div>
+            <div class="cat-opt-label">Home</div>
+          </div>
+          <div class="cat-opt selected" data-cat="shop" style="--c:#FF9500" tabindex="0">
+            <div class="cat-opt-icon"><i class="fas fa-store"></i></div>
+            <div class="cat-opt-label">Shop</div>
+          </div>
+          <div class="cat-opt" data-cat="market" style="--c:#AF52DE" tabindex="0">
+            <div class="cat-opt-icon"><i class="fas fa-basket-shopping"></i></div>
+            <div class="cat-opt-label">Market</div>
+          </div>
+          <div class="cat-opt" data-cat="food" style="--c:#FF3B30" tabindex="0">
+            <div class="cat-opt-icon"><i class="fas fa-burger"></i></div>
+            <div class="cat-opt-label">Food</div>
+          </div>
+          <div class="cat-opt" data-cat="service" style="--c:#34C759" tabindex="0">
+            <div class="cat-opt-icon"><i class="fas fa-wrench"></i></div>
+            <div class="cat-opt-label">Service</div>
+          </div>
+        </div>
+      </div>
+      <div class="inp-wrap">
         <label class="inp-label">UPI ID</label>
-        <input class="inp upi-inp" id="mUpi" placeholder="name@upi" autocomplete="off" autocapitalize="none" />
+        <input class="inp upi-inp" id="mUpi" placeholder="name@upi" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      </div>
+      <div class="inp-wrap">
+        <label class="inp-label">QR Image</label>
+        <div class="upload-box">
+          <div class="action-row three" id="modalAddActions">
+            <button class="upload-btn" id="modalAddBtn">Add QR</button>
+          </div>
+          <div class="action-row two hidden" id="modalEditActions">
+            <button class="replace-btn" id="modalReplaceBtn">Replace QR</button>
+            <button class="delete-btn" id="modalRemoveBtn">Remove</button>
+          </div>
+          <div class="upload-preview" id="qrPreviewWrap">
+            <img id="qrPreview" class="upload-thumb" alt="QR preview" />
+            <div class="upload-meta">
+              <div class="upload-title" id="qrPreviewTitle">QR selected</div>
+              <div class="upload-sub" id="qrPreviewSub">Compressed and decoded before saving</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="small-note">
+        Save UPI, QR image, or both. QR is compressed in the browser and decoded if possible.
       </div>
     </div>
     <div class="modal-foot">
@@ -402,186 +1007,704 @@
   </div>
 </div>
 
+<!-- QR PICKER -->
+<div id="qrPickerOverlay">
+  <div class="picker">
+    <div class="picker-head">
+      <span class="picker-title">Choose QR source</span>
+      <button class="close-x" id="closePicker">✕</button>
+    </div>
+    <div class="picker-body">
+      <div class="picker-actions">
+        <button class="picker-btn" id="pickerGallery">Gallery</button>
+        <button class="picker-btn" id="pickerCamera">Camera</button>
+        <button class="picker-btn" id="pickerFiles">Files</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
+
+<input type="file" id="galleryInput" accept="image/*" hidden />
+<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+<input type="file" id="filesInput" accept="image/*" hidden />
 
 <script>
 (() => {
-  const KEY = "payelaka_v4";
-  let shops = [], selected = null, qrObj = null, markers = new Map();
-  let gpsMarker = null, gpsCircle = null, addLatLng = null;
+  const KEY = "payelaka_minimal_pro_v2";
+  const DEFAULT_CENTER = [26.1356, 89.8750];
 
-  /* ── MAP ───────────────────────────────────────── */
+  const CATS = {
+    home:    { label: "Home",    icon: "fa-house",            color: "#007AFF" },
+    shop:    { label: "Shop",    icon: "fa-store",            color: "#FF9500" },
+    market:  { label: "Market",  icon: "fa-basket-shopping",  color: "#AF52DE" },
+    food:    { label: "Food",    icon: "fa-burger",           color: "#FF3B30" },
+    service: { label: "Service", icon: "fa-wrench",           color: "#34C759" },
+  };
+
+  let shops = [];
+  let selected = null;
+  let qrObj = null;
+  let markers = new Map();
+  let gpsMarker = null;
+  let gpsCircle = null;
+  let addLatLng = null;
+  let draftQrData = "";
+  let draftQrPayload = "";
+  let draftQrName = "";
+  let uploadTarget = "draft";
+  let modalCat = "shop";
+  let searchQuery = "";
+
+  const loadingEl  = document.getElementById("loading");
+  const toastEl    = document.getElementById("toast");
+  const sheet      = document.getElementById("sheet");
+  const sheetScroll = document.getElementById("sheetScroll");
+  const overlay    = document.getElementById("overlay");
+  const qrPickerOverlay = document.getElementById("qrPickerOverlay");
+  const qrPreviewWrap   = document.getElementById("qrPreviewWrap");
+  const qrPreview       = document.getElementById("qrPreview");
+  const qrPreviewTitle  = document.getElementById("qrPreviewTitle");
+  const qrPreviewSub    = document.getElementById("qrPreviewSub");
+  const qrEl       = document.getElementById("qrEl");
+  const qrStatus   = document.getElementById("qrStatus");
+  const sheetAddActions  = document.getElementById("sheetAddActions");
+  const sheetEditActions = document.getElementById("sheetEditActions");
+  const modalAddActions  = document.getElementById("modalAddActions");
+  const modalEditActions = document.getElementById("modalEditActions");
+  const btnPay     = document.getElementById("btnPay");
+  const galleryInput = document.getElementById("galleryInput");
+  const cameraInput  = document.getElementById("cameraInput");
+  const filesInput   = document.getElementById("filesInput");
+  const searchInput  = document.getElementById("searchInput");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
+  const deleteShopBtn = document.getElementById("deleteShopBtn");
+  const layerToggleBtn = document.getElementById("layerToggleBtn");
+
+  // ── THE FIX: Map created with center + zoom so tiles load immediately ─────
   const map = L.map("map", {
+    center: DEFAULT_CENTER,
+    zoom: 13,
     zoomControl: false,
     attributionControl: false,
-    preferCanvas: true
-  }).setView([26.1356, 89.8750], 14);
+    preferCanvas: true,
+    zoomAnimation: true,
+    fadeAnimation: true,
+    markerZoomAnimation: false,
+    inertia: true,
+    inertiaDeceleration: 3000,
+    worldCopyJump: true
+  });
 
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19, subdomains: "abcd"
-  }).addTo(map);
+  // Primary street layer – CartoDB Voyager
+  const streetLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19,
+    subdomains: ["a","b","c","d"],
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 2
+  });
 
-  /* ── STORAGE ───────────────────────────────────── */
+  // Fallback tile layer
+  const fallbackLayer = L.tileLayer("https://tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap France',
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 2
+  });
+
+  // Satellite layer
+  const satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    tileSize: 256,
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 2
+  });
+
+  let currentLayer = streetLayer;
+  let isSatellite = false;
+  streetLayer.addTo(map);
+
+  // Handle tile errors – switch to fallback if many failures
+  let tileErrorCount = 0;
+  streetLayer.on("tileerror", () => {
+    tileErrorCount++;
+    if (tileErrorCount > 5 && !isSatellite) {
+      console.warn("Primary tiles failing, switching to fallback");
+      map.removeLayer(streetLayer);
+      fallbackLayer.addTo(map);
+      currentLayer = fallbackLayer;
+      toast("Using backup map");
+    }
+  });
+  fallbackLayer.on("tileerror", () => {
+    toast("Map tiles unavailable – check internet");
+  });
+
+  function hideLoading() {
+    loadingEl.classList.add("hide");
+  }
+  streetLayer.once("load", hideLoading);
+  fallbackLayer.once("load", hideLoading);
+  setTimeout(hideLoading, 4000);
+
+  layerToggleBtn.addEventListener("click", () => {
+    if (isSatellite) {
+      map.removeLayer(satelliteLayer);
+      (currentLayer === fallbackLayer ? fallbackLayer : streetLayer).addTo(map);
+      currentLayer = currentLayer === fallbackLayer ? fallbackLayer : streetLayer;
+      layerToggleBtn.style.color = "#007AFF";
+      toast("Street map");
+    } else {
+      map.removeLayer(currentLayer);
+      satelliteLayer.addTo(map);
+      currentLayer = satelliteLayer;
+      layerToggleBtn.style.color = "#FF9500";
+      toast("Satellite map");
+    }
+    isSatellite = !isSatellite;
+  });
+
+  // ── Storage ──────────────────────────────────────────────────────────────
   function load() {
-    try { shops = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { shops = []; }
-    if (!Array.isArray(shops)) shops = [];
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY) || "[]");
+      shops = Array.isArray(data) ? data : [];
+    } catch { shops = []; }
   }
   function save() { localStorage.setItem(KEY, JSON.stringify(shops)); }
 
-  /* ── TOAST ─────────────────────────────────────── */
-  const toastEl = document.getElementById("toast");
-  let toastT;
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add("show");
-    clearTimeout(toastT);
-    toastT = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
   }
 
-  /* ── COPY ──────────────────────────────────────── */
   function copyText(t) {
     if (!t) return;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(t).then(() => toast("Copied!")).catch(() => fbCopy(t));
-    } else fbCopy(t);
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(() => toast("Copied!")).catch(() => fallbackCopy(t));
+    } else { fallbackCopy(t); }
   }
-  function fbCopy(t) {
+  function fallbackCopy(t) {
     const el = document.createElement("textarea");
-    el.value = t; el.style.position = "fixed"; el.style.opacity = "0";
-    document.body.appendChild(el); el.select(); document.execCommand("copy");
-    document.body.removeChild(el); toast("Copied!");
+    el.value = t;
+    el.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand("copy");
+    document.body.removeChild(el);
+    toast("Copied!");
   }
 
-  /* ── MARKERS ───────────────────────────────────── */
-  function makePin(active) {
+  // ── MARKER + LABEL SCALING ───────────────────────────────────────────────
+  const ZOOM_BASE = 5;
+  const ZOOM_MAX  = 18;
+  const MIN_SIZE  = 24;
+  const MAX_SIZE  = 40;
+  const LABEL_MIN_FONT = 10;
+  const LABEL_MAX_FONT = 15;
+
+  function getPinSize(zoom) {
+    const t = Math.min(1, Math.max(0, (zoom - ZOOM_BASE) / (ZOOM_MAX - ZOOM_BASE)));
+    return Math.round(MIN_SIZE + t * (MAX_SIZE - MIN_SIZE));
+  }
+
+  function getLabelFontSize(zoom) {
+    const t = Math.min(1, Math.max(0, (zoom - ZOOM_BASE) / (ZOOM_MAX - ZOOM_BASE)));
+    return Math.round(LABEL_MIN_FONT + t * (LABEL_MAX_FONT - LABEL_MIN_FONT));
+  }
+
+  function makePinIcon(cat, active, zoom) {
+    const c = CATS[cat] || CATS.shop;
+    const baseSize = getPinSize(zoom);
+    const outerSize = active ? baseSize + 6 : baseSize;
+    const innerSize = active ? baseSize - 2 : baseSize - 4;
+    const iconSize = [outerSize + 8, outerSize + 12];
+    const iconAnchor = [iconSize[0]/2, iconSize[1]-2];
+
     return L.divIcon({
       className: "",
-      html: `<div class="pin${active ? " active" : ""}"></div>`,
-      iconSize: active ? [18, 18] : [14, 14],
-      iconAnchor: active ? [9, 9] : [7, 7]
+      html: `<div class="map-pin ${active ? 'active' : ''}">
+               <div class="pin-outer" style="width:${outerSize}px;height:${outerSize}px;background:${c.color};">
+                 <div class="pin-inner" style="width:${innerSize}px;height:${innerSize}px;font-size:${innerSize*0.45}px;color:${c.color};">
+                   <i class="fas ${c.icon}"></i>
+                 </div>
+               </div>
+               <div class="pin-shadow" style="width:${outerSize*0.22}px;height:${outerSize*0.1}px;"></div>
+             </div>`,
+      iconSize: iconSize,
+      iconAnchor: iconAnchor,
+      popupAnchor: [0, -iconSize[1]+6]
     });
+  }
+
+  function updateAllMarkerIcons() {
+    const zoom = map.getZoom();
+    for (const [id, entry] of markers.entries()) {
+      const shop = shops.find(s => s.id === id);
+      if (!shop) continue;
+      const active = !!(selected && selected.id === id);
+      entry.marker.setIcon(makePinIcon(shop.cat || "shop", active, zoom));
+      if (entry.tooltip) {
+        const fontSize = getLabelFontSize(zoom);
+        entry.tooltip.setContent(`<span style="font-size:${fontSize}px;">${shop.name}</span>`);
+      }
+    }
   }
 
   function addMarker(shop) {
-    const m = L.marker([shop.lat, shop.lng], {
-      icon: makePin(false), title: shop.name
-    }).addTo(map).on("click", () => openSheet(shop));
-    markers.set(shop.id, m);
+    const zoom = map.getZoom();
+    const cat = shop.cat || "shop";
+    const marker = L.marker([shop.lat, shop.lng], {
+      icon: makePinIcon(cat, false, zoom),
+      title: shop.name,
+      keyboard: false,
+      riseOnHover: true
+    }).addTo(map);
+    const fontSize = getLabelFontSize(zoom);
+    const tooltip = marker.bindTooltip(`<span style="font-size:${fontSize}px;">${shop.name}</span>`, {
+      permanent: true,
+      direction: 'top',
+      offset: [0, -28],
+      className: 'shop-label-tooltip'
+    });
+    marker.on("click", () => openSheet(shop));
+    markers.set(shop.id, { marker, tooltip });
   }
 
   function refreshMarkers() {
-    for (const [id, m] of markers) {
-      const s = shops.find(x => x.id === id);
-      if (!s) { map.removeLayer(m); markers.delete(id); }
+    for (const [id, entry] of markers) {
+      if (!shops.find(s => s.id === id)) {
+        map.removeLayer(entry.marker);
+        markers.delete(id);
+      }
     }
-    shops.forEach(s => {
-      if (!markers.has(s.id)) addMarker(s);
-      const m = markers.get(s.id);
-      if (m) m.setIcon(makePin(selected && selected.id === s.id));
-    });
+    for (const shop of shops) {
+      if (!markers.has(shop.id)) addMarker(shop);
+    }
+    updateAllMarkerIcons();
+    applySearchFilter();
   }
 
-  /* ── SHEET ─────────────────────────────────────── */
-  const sheet = document.getElementById("sheet");
+  // ── SEARCH FILTER ────────────────────────────────────────────────────────
+  function applySearchFilter() {
+    const q = searchQuery.trim().toLowerCase();
+    clearSearchBtn.classList.toggle("visible", q.length > 0);
+    for (const [id, entry] of markers) {
+      const shop = shops.find(s => s.id === id);
+      if (!shop) continue;
+      const matches = q === "" || shop.name.toLowerCase().includes(q);
+      const layer = entry.marker;
+      if (matches) {
+        if (!map.hasLayer(layer)) map.addLayer(layer);
+      } else {
+        if (map.hasLayer(layer)) map.removeLayer(layer);
+      }
+    }
+  }
 
-  function openSheet(shop) {
-    selected = shop;
-    document.getElementById("sName").textContent = shop.name;
-    document.getElementById("sUpi").textContent = shop.upiId;
+  searchInput.addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    applySearchFilter();
+  });
+  clearSearchBtn.addEventListener("click", () => {
+    searchInput.value = "";
+    searchQuery = "";
+    applySearchFilter();
+  });
 
-    const qrEl = document.getElementById("qrEl");
+  // ── OWNERSHIP TOKEN (for delete) ─────────────────────────────────────────
+  function getShopToken(shopId) {
+    return localStorage.getItem(`token_${shopId}`);
+  }
+  function setShopToken(shopId, token) {
+    localStorage.setItem(`token_${shopId}`, token);
+  }
+  function removeShopToken(shopId) {
+    localStorage.removeItem(`token_${shopId}`);
+  }
+
+  // ── Sheet category pill ──────────────────────────────────────────────────
+  function setCatPill(cat) {
+    const c = CATS[cat] || CATS.shop;
+    const pill = document.getElementById("sCatPill");
+    pill.className = `cat-pill cat-${cat}`;
+    pill.querySelector("i").className = `fas ${c.icon}`;
+    document.getElementById("sCatLabel").textContent = c.label;
+  }
+
+  // ── UPI helpers ──────────────────────────────────────────────────────────
+  function buildUpiLinkFromId(upiId, shopName) {
+    const params = new URLSearchParams({ pa: upiId, pn: shopName || "", cu: "INR" });
+    return `upi://pay?${params.toString()}`;
+  }
+  function normalizePayPayload(text, shopName) {
+    if (!text) return "";
+    const raw = String(text).trim();
+    if (/^upi:\/\//i.test(raw)) return raw;
+    if (/^upi:/i.test(raw)) return raw.replace(/^upi:/i, "upi://");
+    if (/^[^\s@]+@[^\s@]+$/.test(raw)) return buildUpiLinkFromId(raw, shopName);
+    try {
+      const url = new URL(raw);
+      if (url.protocol === "upi:") return raw;
+      const pa = url.searchParams.get("pa");
+      if (pa) return buildUpiLinkFromId(pa, shopName);
+    } catch {}
+    const match = raw.match(/[?&]pa=([^&]+)/i);
+    if (match) return buildUpiLinkFromId(decodeURIComponent(match[1]), shopName);
+    return "";
+  }
+
+  function clearGeneratedQr() {
     qrEl.innerHTML = "";
     if (qrObj) { try { qrObj.clear(); } catch {} qrObj = null; }
-
-    if (shop.upiId) {
-      const link = `upi://pay?pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.name)}&cu=INR`;
-      try {
-        qrObj = new QRCode(qrEl, {
-          text: link, width: 180, height: 180,
-          colorDark: "#1c1c1e", colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      } catch { qrEl.textContent = link; }
+  }
+  function setSheetQrActions(hasQr) {
+    sheetAddActions.classList.toggle("hidden", hasQr);
+    sheetEditActions.classList.toggle("hidden", !hasQr);
+  }
+  function setModalQrActions(hasQr) {
+    modalAddActions.classList.toggle("hidden", hasQr);
+    modalEditActions.classList.toggle("hidden", !hasQr);
+    qrPreviewWrap.classList.toggle("show", hasQr);
+  }
+  function renderPaymentQr(shop) {
+    clearGeneratedQr();
+    if (shop.qrData) {
+      const img = document.createElement("img");
+      img.src = shop.qrData;
+      img.alt = "Uploaded QR";
+      img.className = "qr-image";
+      qrEl.appendChild(img);
+      const readable = !!shop.qrPayload;
+      qrStatus.textContent = readable ? "Ready to pay" : "QR uploaded, but unreadable. Replace it.";
+      setSheetQrActions(true);
+      btnPay.disabled = !readable;
+      btnPay.textContent = readable ? "Pay Now" : "Pay Disabled";
+      return;
     }
+    qrEl.innerHTML = `<div style="text-align:center;color:#8e8e93;font-size:14px;font-weight:700;">No QR uploaded</div>`;
+    qrStatus.textContent = "Upload a readable QR to enable payment.";
+    setSheetQrActions(false);
+    btnPay.disabled = true;
+    btnPay.textContent = "Pay Now";
+  }
+
+  function decodeDataUrlToPayload(dataUrl) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width  = img.naturalWidth  || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true, alpha: false });
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const qr = jsQR(id.data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" });
+          resolve(qr && qr.data ? qr.data : "");
+        } catch { resolve(""); }
+      };
+      img.onerror = () => resolve("");
+      img.src = dataUrl;
+    });
+  }
+  async function ensureShopQrPayload(shop) {
+    if (!shop || !shop.qrData || shop.qrPayload) return shop;
+    const decoded = await decodeDataUrlToPayload(shop.qrData);
+    if (decoded) { shop.qrPayload = decoded; save(); }
+    return shop;
+  }
+
+  async function openSheet(shop) {
+    selected = shop;
+    document.getElementById("sName").textContent  = shop.name  || "—";
+    document.getElementById("sPhone").textContent = shop.phone || "—";
+    document.getElementById("sUpi").textContent   = shop.upiId || "—";
+    setCatPill(shop.cat || "shop");
+    renderPaymentQr(shop);
+
+    const token = getShopToken(shop.id);
+    deleteShopBtn.classList.toggle("hidden", !token);
 
     sheet.classList.add("up");
-    refreshMarkers();
-    map.panTo([shop.lat, shop.lng], { animate: true, duration: 0.4 });
+    sheet.style.transform = "";
+    updateAllMarkerIcons();
+    map.panTo([shop.lat, shop.lng], { animate: true, duration: 0.35 });
+
+    if (shop.qrData && !shop.qrPayload) {
+      qrStatus.textContent = "Checking QR…";
+      const updated = await ensureShopQrPayload(shop);
+      if (selected && selected.id === updated.id) renderPaymentQr(updated);
+    }
   }
 
   function closeSheet() {
     selected = null;
     sheet.classList.remove("up");
-    refreshMarkers();
+    sheet.style.transform = "";
+    updateAllMarkerIcons();
   }
 
-  /* ── GPS ───────────────────────────────────────── */
-  function locate(flyTo = true) {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(pos => {
-      const ll = [pos.coords.latitude, pos.coords.longitude];
-      if (flyTo) map.flyTo(ll, 17, { duration: 1.2 });
-      const icon = L.divIcon({
-        className: "", html: `<div class="my-dot"></div>`,
-        iconSize: [16, 16], iconAnchor: [8, 8]
-      });
-      if (!gpsMarker) gpsMarker = L.marker(ll, { icon, zIndexOffset: 1000 }).addTo(map);
-      else gpsMarker.setLatLng(ll);
-      const r = Math.min(pos.coords.accuracy || 20, 200);
-      if (!gpsCircle) gpsCircle = L.circle(ll, {
-        radius: r, color: "#007AFF", weight: 1,
-        fillColor: "#007AFF", fillOpacity: 0.08
-      }).addTo(map);
-      else gpsCircle.setLatLng(ll).setRadius(r);
-    }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+  function deleteCurrentShop() {
+    if (!selected) return;
+    const id = selected.id;
+    if (!getShopToken(id)) {
+      toast("You cannot delete this shop");
+      return;
+    }
+    shops = shops.filter(s => s.id !== id);
+    save();
+    const entry = markers.get(id);
+    if (entry) {
+      map.removeLayer(entry.marker);
+      markers.delete(id);
+    }
+    removeShopToken(id);
+    closeSheet();
+    toast("Shop deleted");
   }
 
-  navigator.geolocation.watchPosition(pos => {
-    locate(false);
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 3000 });
+  // ── GPS ──────────────────────────────────────────────────────────────────
+  function showPosition(pos, flyToUser = true) {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    const accuracy = Math.min(pos.coords.accuracy || 20, 200);
+    if (flyToUser) map.flyTo(ll, Math.max(map.getZoom(), 17), { animate: true, duration: 0.8 });
+    const icon = L.divIcon({ className: "", html: `<div class="my-dot"></div>`, iconSize: [16,16], iconAnchor: [8,8] });
+    if (!gpsMarker) {
+      gpsMarker = L.marker(ll, { icon, zIndexOffset: 1000, keyboard: false }).addTo(map);
+    } else { gpsMarker.setLatLng(ll); }
+    if (!gpsCircle) {
+      gpsCircle = L.circle(ll, { radius: accuracy, color: "#007AFF", weight: 1, fillColor: "#007AFF", fillOpacity: 0.08 }).addTo(map);
+    } else { gpsCircle.setLatLng(ll).setRadius(accuracy); }
+  }
 
-  /* ── ADD MODAL ─────────────────────────────────── */
-  const overlay = document.getElementById("overlay");
+  function startGPS() {
+    if (!navigator.geolocation) {
+      toast("GPS not supported");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => { showPosition(pos, true); },
+      err  => { console.log("GPS:", err); toast("Using default location"); },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+    navigator.geolocation.watchPosition(
+      pos => showPosition(pos, false),
+      err => console.log("watchPos:", err),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
+    );
+  }
+
+  // ── Category selector in modal ───────────────────────────────────────────
+  function setModalCat(cat) {
+    modalCat = cat;
+    document.querySelectorAll(".cat-opt").forEach(el => {
+      el.classList.toggle("selected", el.dataset.cat === cat);
+    });
+  }
+  document.getElementById("catGrid").addEventListener("click", e => {
+    const opt = e.target.closest(".cat-opt");
+    if (opt) setModalCat(opt.dataset.cat);
+  });
 
   function openModal(latlng) {
     addLatLng = latlng || map.getCenter();
-    document.getElementById("mName").value = "";
-    document.getElementById("mUpi").value = "";
+    document.getElementById("mName").value  = "";
+    document.getElementById("mPhone").value = "";
+    document.getElementById("mUpi").value   = "";
+    draftQrData = ""; draftQrPayload = ""; draftQrName = "";
+    galleryInput.value = ""; cameraInput.value = ""; filesInput.value = "";
+    setModalQrActions(false);
+    setModalCat("shop");
     overlay.classList.add("show");
-    setTimeout(() => document.getElementById("mName").focus(), 200);
+    setTimeout(() => document.getElementById("mName").focus(), 180);
   }
-
   function closeModal() {
     overlay.classList.remove("show");
     addLatLng = null;
   }
 
-  function saveModal() {
-    const name = document.getElementById("mName").value.trim();
-    const upi = document.getElementById("mUpi").value.trim().toLowerCase();
-    if (!name) { toast("Enter shop name"); document.getElementById("mName").focus(); return; }
-    if (!upi || !/^[^\s@]+@[^\s@]+$/.test(upi)) { toast("Enter valid UPI ID"); document.getElementById("mUpi").focus(); return; }
+  function normalizePhone(v) { return v.replace(/[^\d+]/g, "").trim(); }
 
+  function saveModal() {
+    const name  = document.getElementById("mName").value.trim();
+    const phone = normalizePhone(document.getElementById("mPhone").value.trim());
+    const upi   = document.getElementById("mUpi").value.trim().toLowerCase();
+
+    if (!name)  { toast("Enter shop name");    document.getElementById("mName").focus();  return; }
+    if (!phone) { toast("Enter phone number"); document.getElementById("mPhone").focus(); return; }
+
+    const hasUpi = !!upi && /^[^\s@]+@[^\s@]+$/.test(upi);
+    const hasQr  = !!draftQrData;
+    if (!hasUpi && !hasQr) { toast("Add UPI or QR image"); document.getElementById("mUpi").focus(); return; }
+    if (upi && !hasUpi)    { toast("Enter valid UPI ID");  document.getElementById("mUpi").focus(); return; }
+
+    const latlng = addLatLng || map.getCenter();
+    const shopId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
     const shop = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`,
-      name, upiId: upi,
-      lat: addLatLng.lat, lng: addLatLng.lng
+      id:         shopId,
+      name,
+      phone,
+      cat:        modalCat,
+      upiId:      hasUpi ? upi : "",
+      qrData:     hasQr  ? draftQrData    : "",
+      qrPayload:  hasQr  ? draftQrPayload : "",
+      qrName:     hasQr  ? draftQrName    : "",
+      lat:        latlng.lat,
+      lng:        latlng.lng
     };
+
+    const token = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    setShopToken(shopId, token);
+
     shops.unshift(shop);
     save();
     addMarker(shop);
     closeModal();
-    map.flyTo([shop.lat, shop.lng], 17, { duration: 0.7 });
-    setTimeout(() => openSheet(shop), 400);
+
+    map.flyTo([shop.lat, shop.lng], Math.max(map.getZoom(), 17), { animate: true, duration: 0.55 });
+    setTimeout(() => openSheet(shop), 320);
     toast("Shop added");
   }
 
-  /* ── LONG PRESS TO ADD ─────────────────────────── */
-  let pressTimer, pressStart, moved = false;
+  // ── Image compression + QR decode ────────────────────────────────────────
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload  = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Invalid image")); };
+      img.src = url;
+    });
+  }
+  async function compressAndDecodeQr(file, maxStoreDim = 560, maxDecodeDim = 1400, quality = 0.66) {
+    const img = await loadImageFromFile(file);
+    const decodeScale = Math.min(1, maxDecodeDim / Math.max(img.width, img.height));
+    const dw = Math.max(1, Math.round(img.width * decodeScale));
+    const dh = Math.max(1, Math.round(img.height * decodeScale));
+    const decodeCanvas = document.createElement("canvas");
+    decodeCanvas.width = dw; decodeCanvas.height = dh;
+    const dctx = decodeCanvas.getContext("2d", { willReadFrequently: true, alpha: false });
+    dctx.fillStyle = "#ffffff"; dctx.fillRect(0,0,dw,dh); dctx.drawImage(img, 0, 0, dw, dh);
+    let payload = "";
+    try {
+      const id = dctx.getImageData(0,0,dw,dh);
+      const qr = jsQR(id.data, dw, dh, { inversionAttempts: "attemptBoth" });
+      payload = qr && qr.data ? qr.data : "";
+    } catch {}
+    const storeScale = Math.min(1, maxStoreDim / Math.max(img.width, img.height));
+    const sw = Math.max(1, Math.round(img.width * storeScale));
+    const sh = Math.max(1, Math.round(img.height * storeScale));
+    const storeCanvas = document.createElement("canvas");
+    storeCanvas.width = sw; storeCanvas.height = sh;
+    const sctx = storeCanvas.getContext("2d", { alpha: false });
+    sctx.fillStyle = "#ffffff"; sctx.fillRect(0,0,sw,sh); sctx.drawImage(img, 0, 0, sw, sh);
+    const dataUrl = await new Promise(resolve => {
+      if (storeCanvas.toBlob) {
+        storeCanvas.toBlob(blob => {
+          if (blob) {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ""));
+            reader.readAsDataURL(blob);
+          } else { resolve(storeCanvas.toDataURL("image/jpeg", quality)); }
+        }, "image/webp", quality);
+      } else { resolve(storeCanvas.toDataURL("image/jpeg", quality)); }
+    });
+    return { dataUrl, payload };
+  }
+
+  function updateDraftQrUI(dataUrl, fileName, payload) {
+    draftQrData = dataUrl; draftQrName = fileName || "QR image"; draftQrPayload = payload || "";
+    qrPreview.src = dataUrl;
+    qrPreviewTitle.textContent = draftQrName;
+    qrPreviewSub.textContent = draftQrPayload ? "QR decoded and compressed" : "Compressed only. Replace if unreadable.";
+    setModalQrActions(true);
+  }
+  async function handlePickedFile(file, target) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast("Choose an image"); return; }
+    toast("Compressing QR…");
+    try {
+      const result = await compressAndDecodeQr(file, 560, 1400, 0.66);
+      if (target === "draft") {
+        updateDraftQrUI(result.dataUrl, file.name || "QR image", result.payload);
+        toast(result.payload ? "QR ready" : "QR uploaded");
+      } else if (target === "shop" && selected) {
+        selected.qrData = result.dataUrl; selected.qrPayload = result.payload || ""; selected.qrName = file.name || "QR image";
+        save(); await openSheet(selected); toast(result.payload ? "QR updated" : "QR uploaded");
+      }
+    } catch (err) { console.error(err); toast("QR upload failed"); }
+  }
+
+  function openPicker(target) { uploadTarget = target; qrPickerOverlay.classList.add("show"); }
+  function closePicker() { qrPickerOverlay.classList.remove("show"); }
+
+  // ── Events ───────────────────────────────────────────────────────────────
+  document.getElementById("pickerGallery").addEventListener("click", () => { closePicker(); galleryInput.click(); });
+  document.getElementById("pickerCamera").addEventListener("click",  () => { closePicker(); cameraInput.click(); });
+  document.getElementById("pickerFiles").addEventListener("click",   () => { closePicker(); filesInput.click(); });
+  document.getElementById("closePicker").addEventListener("click", closePicker);
+
+  [galleryInput, cameraInput, filesInput].forEach(inp => {
+    inp.addEventListener("change", () => handlePickedFile(inp.files && inp.files[0], uploadTarget));
+  });
+
+  document.getElementById("sheetAddBtn").addEventListener("click",     () => openPicker("shop"));
+  document.getElementById("sheetReplaceBtn").addEventListener("click", () => openPicker("shop"));
+  document.getElementById("sheetDeleteBtn").addEventListener("click",  () => {
+    if (!selected || !selected.qrData) return;
+    selected.qrData = ""; selected.qrPayload = ""; selected.qrName = "";
+    save(); openSheet(selected); toast("QR removed");
+  });
+
+  document.getElementById("modalAddBtn").addEventListener("click",    () => openPicker("draft"));
+  document.getElementById("modalReplaceBtn").addEventListener("click",() => openPicker("draft"));
+  document.getElementById("modalRemoveBtn").addEventListener("click", () => {
+    draftQrData = ""; draftQrPayload = ""; draftQrName = "";
+    galleryInput.value = ""; cameraInput.value = ""; filesInput.value = "";
+    setModalQrActions(false); toast("QR removed");
+  });
+
+  document.getElementById("locateBtn").addEventListener("click", () => locate(true));
+  document.getElementById("addBtn").addEventListener("click",    () => openModal(null));
+  document.getElementById("closeSheet").addEventListener("click", closeSheet);
+  deleteShopBtn.addEventListener("click", deleteCurrentShop);
+
+  document.getElementById("btnCopy").addEventListener("click", () => { if (selected && selected.upiId) copyText(selected.upiId); });
+  document.getElementById("btnCall").addEventListener("click", () => { if (selected && selected.phone) window.location.href = `tel:${selected.phone}`; });
+  document.getElementById("btnPay").addEventListener("click",  () => {
+    if (!selected) return;
+    const link = selected.qrPayload ? normalizePayPayload(selected.qrPayload, selected.name) : "";
+    if (!link) { toast("Ask QR owner for surety"); return; }
+    window.location.href = link;
+  });
+
+  document.getElementById("closeModal").addEventListener("click",  closeModal);
+  document.getElementById("cancelModal").addEventListener("click", closeModal);
+  document.getElementById("saveModal").addEventListener("click",   saveModal);
+  overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+  qrPickerOverlay.addEventListener("click", e => { if (e.target === qrPickerOverlay) closePicker(); });
+
+  document.getElementById("mName").addEventListener("keydown",  e => { if (e.key === "Enter") document.getElementById("mPhone").focus(); });
+  document.getElementById("mPhone").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("mUpi").focus(); });
+  document.getElementById("mUpi").addEventListener("keydown",   e => { if (e.key === "Enter") saveModal(); });
+
+  // Long-press to add
+  let pressTimer = null, pressStart = null, moved = false;
   map.on("mousedown touchstart", e => {
     moved = false;
-    pressStart = { x: (e.originalEvent.touches?.[0] || e.originalEvent).clientX,
-                   y: (e.originalEvent.touches?.[0] || e.originalEvent).clientY };
+    const p = e.originalEvent.touches?.[0] || e.originalEvent;
+    pressStart = { x: p.clientX, y: p.clientY };
+    clearTimeout(pressTimer);
     pressTimer = setTimeout(() => { if (!moved) openModal(e.latlng); }, 600);
   });
   map.on("mousemove touchmove", e => {
@@ -590,45 +1713,74 @@
     const dx = p.clientX - pressStart.x, dy = p.clientY - pressStart.y;
     if (dx*dx + dy*dy > 64) { moved = true; clearTimeout(pressTimer); }
   });
-  map.on("mouseup touchend touchcancel", () => { clearTimeout(pressTimer); pressStart = null; });
+  map.on("mouseup touchend touchcancel", () => { clearTimeout(pressTimer); pressTimer = null; pressStart = null; });
   map.on("contextmenu", e => { e.originalEvent.preventDefault(); openModal(e.latlng); });
   map.on("click", () => { if (selected) closeSheet(); });
 
-  /* ── EVENTS ────────────────────────────────────── */
-  document.getElementById("locateBtn").addEventListener("click", () => locate(true));
-  document.getElementById("addBtn").addEventListener("click", () => openModal(null));
-  document.getElementById("closeSheet").addEventListener("click", closeSheet);
-  document.getElementById("btnPay").addEventListener("click", () => {
-    if (!selected) return;
-    window.location.href = `upi://pay?pa=${encodeURIComponent(selected.upiId)}&pn=${encodeURIComponent(selected.name)}&cu=INR`;
+  map.on("zoomend", () => {
+    requestAnimationFrame(() => updateAllMarkerIcons());
   });
-  document.getElementById("btnCopy").addEventListener("click", () => {
-    if (selected) copyText(selected.upiId);
-  });
-  document.getElementById("closeModal").addEventListener("click", closeModal);
-  document.getElementById("cancelModal").addEventListener("click", closeModal);
-  document.getElementById("saveModal").addEventListener("click", saveModal);
-  overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
 
-  /* Enter key in modal */
-  document.getElementById("mUpi").addEventListener("keydown", e => { if (e.key === "Enter") saveModal(); });
-  document.getElementById("mName").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("mUpi").focus(); });
-
-  /* Swipe sheet down */
-  let swipeY = 0;
-  sheet.addEventListener("touchstart", e => { swipeY = e.touches[0].clientY; }, { passive: true });
-  sheet.addEventListener("touchend", e => {
-    if (e.changedTouches[0].clientY - swipeY > 70) closeSheet();
-  }, { passive: true });
+  // Sheet drag-to-dismiss with velocity physics
+  let drag = { active: false, dragging: false, startY: 0, startX: 0, lastY: 0, lastT: 0, velocity: 0, pointerId: null, startScrollTop: 0 };
+  function isInteractive(el) { return !!el.closest("button,input,textarea,select,a,label"); }
+  function beginDrag(x, y, id) {
+    drag = { active: true, dragging: false, startX: x, startY: y, lastY: y, lastT: performance.now(), velocity: 0, pointerId: id, startScrollTop: sheetScroll.scrollTop };
+  }
+  function moveDrag(x, y) {
+    if (!drag.active) return;
+    const dx = x - drag.startX, dy = y - drag.startY;
+    const now = performance.now(), dt = Math.max(1, now - drag.lastT);
+    drag.velocity = (y - drag.lastY) / dt; drag.lastY = y; drag.lastT = now;
+    if (!drag.dragging) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) && (drag.startScrollTop <= 0 || dy > 0)) {
+        drag.dragging = true; sheet.style.transition = "none";
+      } else return;
+    }
+    const pulled = Math.max(0, dy);
+    sheet.style.transform = `translateY(${pulled > 180 ? 180 + Math.sqrt(pulled-180)*10 : pulled}px)`;
+  }
+  function endDrag() {
+    if (!drag.active) return;
+    const currentPx = parseFloat((sheet.style.transform||"").replace(/[^\d.]/g,"")) || 0;
+    const shouldClose = drag.dragging && (drag.velocity > 0.75 || currentPx > 90);
+    sheet.style.transition = "transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)";
+    if (shouldClose) {
+      sheet.style.transform = "translateY(102%)"; sheet.classList.remove("up");
+      setTimeout(() => { sheet.style.transition = ""; sheet.style.transform = ""; }, 360);
+    } else {
+      sheet.style.transform = "translateY(0)";
+      setTimeout(() => { sheet.style.transition = ""; sheet.style.transform = ""; }, 360);
+    }
+    drag.active = false; drag.dragging = false; drag.pointerId = null;
+  }
+  sheet.addEventListener("pointerdown", e => { if (e.button !== 0 || isInteractive(e.target)) return; beginDrag(e.clientX, e.clientY, e.pointerId); });
+  window.addEventListener("pointermove", e => { if (!drag.active || (drag.pointerId !== null && e.pointerId !== drag.pointerId)) return; moveDrag(e.clientX, e.clientY); });
+  window.addEventListener("pointerup",     endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  sheet.addEventListener("touchstart", () => { drag.startScrollTop = sheetScroll.scrollTop; }, { passive: true });
 
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") { closeSheet(); closeModal(); }
+    if (e.key === "Escape") { closeSheet(); closeModal(); closePicker(); }
   });
 
-  /* ── INIT ──────────────────────────────────────── */
+  function locate(flyTo = true) {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      pos => showPosition(pos, flyTo),
+      ()  => toast("Location permission needed"),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
+
+  function fixMapSize() { map.invalidateSize(true); }
+  window.addEventListener("resize", fixMapSize);
+  window.addEventListener("orientationchange", () => setTimeout(fixMapSize, 150));
+
+  // Boot
   load();
   refreshMarkers();
-  locate(true);
+  setTimeout(() => { fixMapSize(); startGPS(); }, 100);
 })();
 </script>
 </body>
