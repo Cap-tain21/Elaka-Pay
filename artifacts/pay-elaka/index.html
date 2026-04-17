@@ -7,184 +7,166 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root {
-      --yellow: #FFB800;
-      --yellow-dim: rgba(255,184,0,0.14);
-      --dark: #111114;
-      --card: rgba(18,18,22,0.97);
-      --surface: rgba(28,28,34,0.98);
-      --border: rgba(255,255,255,0.07);
-      --text: #f5f5f7;
-      --muted: #8e8e9a;
-      --green: #34C759;
-      --red: #FF3B30;
-      --blue: #007AFF;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: var(--dark);
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #f6f6f6;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
     /* ── MAP ── */
-    #map {
-      position: fixed; inset: 0;
-      z-index: 0;
-    }
+    #map { position: fixed; inset: 0; z-index: 0; }
     .leaflet-control-container { display: none !important; }
-    .leaflet-container { background: #1a1a2e; }
+    .leaflet-container { background: #e8e8e8; }
 
-    /* ── HEADER ── */
-    #header {
+    /* ── TOP BAR ── */
+    #topbar {
       position: fixed;
       top: 0; left: 0; right: 0;
       z-index: 100;
-      padding: max(14px, env(safe-area-inset-top, 14px)) 16px 0;
+      padding: max(16px, env(safe-area-inset-top, 16px)) 16px 12px;
       pointer-events: none;
     }
-    .header-row {
+    .topbar-inner {
       display: flex;
       align-items: center;
       gap: 10px;
       pointer-events: auto;
     }
+
+    /* Logo */
     .logo {
-      font-size: 22px;
-      font-weight: 900;
-      color: var(--yellow);
-      letter-spacing: -0.04em;
-      line-height: 1;
-      text-shadow: 0 0 30px rgba(255,184,0,0.4);
+      width: 44px; height: 44px;
+      background: #000;
+      border-radius: 14px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    .logo-text {
+      font-size: 11px; font-weight: 900;
+      color: #fff;
+      letter-spacing: 0.04em;
     }
 
     /* Search bar */
-    .search-wrap {
+    .search-pill {
       flex: 1;
       min-width: 0;
-    }
-    .search-bar {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: rgba(255,255,255,0.96);
+      background: #fff;
       border-radius: 14px;
+      height: 44px;
       padding: 0 14px;
-      height: 46px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.4), 0 1px 4px rgba(0,0,0,0.2);
+      box-shadow: 0 2px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.06);
+      cursor: pointer;
     }
-    .search-bar svg { flex-shrink: 0; opacity: 0.5; }
-    .search-bar input {
-      flex: 1; border: none; background: transparent;
-      font-size: 15px; font-weight: 500;
-      color: #1c1c1e; outline: none;
-      min-width: 0;
+    .search-pill svg { flex-shrink: 0; }
+    .search-pill span {
+      font-size: 15px;
+      font-weight: 500;
+      color: #999;
     }
-    .search-bar input::placeholder { color: #aeaeb2; font-weight: 400; }
 
-    /* Mode toggle pill */
-    .mode-pill {
+    /* Mode toggle */
+    .mode-toggle {
       display: flex;
-      align-items: center;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
+      background: #fff;
+      border-radius: 12px;
       padding: 3px;
       gap: 2px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      box-shadow: 0 2px 16px rgba(0,0,0,0.12);
       flex-shrink: 0;
     }
     .mode-btn {
-      height: 34px;
-      padding: 0 14px;
-      border-radius: 999px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
       border: none;
-      font-size: 12px;
-      font-weight: 800;
+      font-size: 12px; font-weight: 800;
       letter-spacing: 0.02em;
       cursor: pointer;
-      color: var(--muted);
       background: transparent;
-      transition: all 0.2s;
+      color: #999;
+      transition: all 0.18s;
     }
     .mode-btn.active {
-      background: var(--yellow);
-      color: #111;
-      box-shadow: 0 2px 10px rgba(255,184,0,0.35);
+      background: #000;
+      color: #fff;
     }
 
-    /* ── GPS LOCATE BUTTON ── */
-    #locateBtn {
-      position: fixed;
-      right: 16px;
-      bottom: calc(210px + env(safe-area-inset-bottom, 0px));
-      z-index: 100;
-      width: 46px; height: 46px;
-      border-radius: 50%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-      display: grid; place-items: center;
-      cursor: pointer;
-      transition: transform 0.15s;
-    }
-    #locateBtn:active { transform: scale(0.92); }
-
-    /* ── GPS DOT ── */
+    /* ── MY LOCATION DOT ── */
     .my-dot {
-      width: 14px; height: 14px;
+      width: 16px; height: 16px;
       border-radius: 50%;
-      background: #4A9EFF;
-      border: 2.5px solid #fff;
-      box-shadow: 0 0 0 0 rgba(74,158,255,0.4);
+      background: #1a73e8;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 10px rgba(26,115,232,0.5);
       animation: sonar 2s ease-out infinite;
     }
     @keyframes sonar {
-      0%   { box-shadow: 0 0 0 0 rgba(74,158,255,0.45); }
-      70%  { box-shadow: 0 0 0 14px rgba(74,158,255,0); }
-      100% { box-shadow: 0 0 0 0 rgba(74,158,255,0); }
+      0%   { box-shadow: 0 2px 10px rgba(26,115,232,0.5), 0 0 0 0 rgba(26,115,232,0.3); }
+      70%  { box-shadow: 0 2px 10px rgba(26,115,232,0.5), 0 0 0 16px rgba(26,115,232,0); }
+      100% { box-shadow: 0 2px 10px rgba(26,115,232,0.5), 0 0 0 0 rgba(26,115,232,0); }
     }
 
-    /* ── DRIVER MARKERS ── */
-    .driver-pin {
-      width: 46px; height: 46px;
+    /* ── DRIVER MARKER ── */
+    .driver-marker {
+      width: 48px; height: 48px;
+      background: #000;
       border-radius: 50%;
       display: grid; place-items: center;
-      background: var(--yellow);
-      box-shadow: 0 4px 16px rgba(255,184,0,0.45), 0 2px 6px rgba(0,0,0,0.3);
+      border: 3px solid #fff;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.3), 0 1px 4px rgba(0,0,0,0.15);
       cursor: pointer;
-      border: 2.5px solid rgba(255,255,255,0.9);
       transition: transform 0.15s;
       position: relative;
     }
-    .driver-pin.active {
+    .driver-marker.selected {
       background: #fff;
-      box-shadow: 0 4px 20px rgba(255,255,255,0.3), 0 0 0 3px var(--yellow);
+      border-color: #000;
+      border-width: 3px;
     }
-    .driver-pin .seats-badge {
+    .driver-marker .seat-badge {
       position: absolute;
-      top: -4px; right: -4px;
+      top: -3px; right: -3px;
       width: 18px; height: 18px;
       border-radius: 50%;
-      background: var(--green);
+      background: #000;
       color: #fff;
       font-size: 9px; font-weight: 900;
       display: grid; place-items: center;
-      border: 1.5px solid #111;
+      border: 2px solid #fff;
     }
-    .driver-pin.full .seats-badge { background: var(--red); }
+    .driver-marker.selected .seat-badge {
+      background: #fff;
+      color: #000;
+      border-color: #000;
+    }
 
-    /* ── DESTINATION MARKER ── */
-    .dest-pin {
-      width: 16px; height: 16px;
+    /* ── LOCATE BTN ── */
+    #locateBtn {
+      position: fixed;
+      right: 16px;
+      bottom: calc(230px + env(safe-area-inset-bottom, 0px));
+      z-index: 100;
+      width: 46px; height: 46px;
       border-radius: 50%;
-      background: var(--yellow);
-      border: 3px solid #fff;
-      box-shadow: 0 2px 10px rgba(255,184,0,0.6);
+      background: #fff;
+      border: none;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.18), 0 1px 4px rgba(0,0,0,0.08);
+      display: grid; place-items: center;
+      cursor: pointer;
+      transition: transform 0.14s;
     }
+    #locateBtn:active { transform: scale(0.92); }
 
-    /* ── BOTTOM PANEL (Passenger) ── */
+    /* ── PASSENGER PANEL ── */
     #passengerPanel {
       position: fixed;
       left: 0; right: 0; bottom: 0;
@@ -192,258 +174,232 @@
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    /* Ride cards scroll */
-    .ride-cards-wrap {
-      padding: 0 0 12px;
-      overflow-x: auto;
-      overflow-y: hidden;
+    /* Ride cards */
+    .cards-row {
       display: flex;
       gap: 10px;
-      padding-left: 16px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0 16px 12px;
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
     }
-    .ride-cards-wrap::-webkit-scrollbar { display: none; }
+    .cards-row::-webkit-scrollbar { display: none; }
 
     .ride-card {
       flex-shrink: 0;
-      width: 200px;
-      background: var(--card);
-      border: 1px solid var(--border);
+      width: 188px;
+      background: #fff;
       border-radius: 18px;
       padding: 14px;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.06);
       cursor: pointer;
-      transition: transform 0.15s, border-color 0.15s;
-      backdrop-filter: blur(20px);
+      border: 2px solid transparent;
+      transition: border-color 0.15s, transform 0.12s;
     }
+    .ride-card.selected { border-color: #000; }
     .ride-card:active { transform: scale(0.97); }
-    .ride-card.selected { border-color: var(--yellow); }
 
-    .rc-driver {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
+    .rc-top {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 11px;
     }
-    .rc-avatar {
+    .rc-avi {
       width: 36px; height: 36px;
       border-radius: 50%;
-      background: var(--yellow-dim);
-      border: 2px solid var(--yellow);
+      background: #f0f0f0;
       display: grid; place-items: center;
-      font-size: 16px;
+      font-size: 17px;
       flex-shrink: 0;
     }
     .rc-name {
-      font-size: 14px; font-weight: 700;
-      color: var(--text);
-      line-height: 1.2;
+      font-size: 13px; font-weight: 700;
+      color: #111;
+      line-height: 1.25;
     }
-    .rc-vehicle {
-      font-size: 11px; color: var(--muted);
-      font-weight: 500;
+    .rc-veh {
+      font-size: 11px; color: #888;
+      font-weight: 500; margin-top: 1px;
     }
-
-    .rc-stats {
-      display: flex;
-      gap: 6px;
+    .rc-row {
+      display: flex; gap: 6px;
     }
-    .rc-stat {
+    .rc-chip {
       flex: 1;
-      background: rgba(255,255,255,0.05);
+      background: #f4f4f4;
       border-radius: 10px;
-      padding: 7px 8px;
+      padding: 7px 6px;
       text-align: center;
     }
-    .rc-stat-val {
-      font-size: 13px; font-weight: 800;
-      color: var(--text);
+    .rc-chip-val {
       display: block;
+      font-size: 13px; font-weight: 800;
+      color: #111;
     }
-    .rc-stat-label {
-      font-size: 9px; color: var(--muted);
-      font-weight: 600;
+    .rc-chip-label {
+      display: block;
+      font-size: 9px; color: #888;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      display: block;
       margin-top: 1px;
     }
 
-    /* Bottom action bar */
-    .bottom-bar {
-      margin: 0 16px 16px;
+    /* Bottom info bar */
+    .info-bar {
       display: flex;
-      gap: 10px;
+      gap: 8px;
+      padding: 0 16px 14px;
     }
-    .bar-card {
+    .info-cell {
       flex: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px 16px;
-      backdrop-filter: blur(20px);
+      background: #fff;
+      border-radius: 16px;
+      padding: 13px 14px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.09);
     }
-    .bar-label {
-      font-size: 10px; font-weight: 700;
-      color: var(--muted);
+    .info-label {
+      font-size: 10px; font-weight: 800;
+      color: #aaa;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
-    .bar-value {
-      font-size: 16px; font-weight: 800;
-      color: var(--text);
+    .info-val {
+      font-size: 17px; font-weight: 900;
+      color: #111;
       letter-spacing: -0.02em;
     }
-    .bar-value.yellow { color: var(--yellow); }
 
     /* ── DRIVER DETAIL SHEET ── */
     #driverSheet {
       position: fixed;
       left: 0; right: 0; bottom: 0;
-      z-index: 300;
-      background: var(--card);
-      border-radius: 24px 24px 0 0;
+      z-index: 400;
+      background: #fff;
+      border-radius: 26px 26px 0 0;
       padding-bottom: env(safe-area-inset-bottom, 20px);
-      box-shadow: 0 -2px 0 var(--border), 0 -12px 40px rgba(0,0,0,0.7);
+      box-shadow: 0 -1px 0 #eee, 0 -12px 48px rgba(0,0,0,0.15);
       transform: translateY(100%);
-      transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
-      backdrop-filter: blur(40px);
+      transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+      will-change: transform;
     }
     #driverSheet.up { transform: translateY(0); }
 
-    .sheet-handle {
+    .handle {
       display: flex; justify-content: center;
-      padding: 10px 0 8px;
+      padding: 12px 0 8px;
     }
-    .sheet-handle::before {
-      content: ""; width: 38px; height: 4px;
-      border-radius: 2px; background: rgba(255,255,255,0.15);
+    .handle::before {
+      content: ""; width: 36px; height: 4px;
+      border-radius: 2px; background: #e0e0e0;
     }
 
-    .ds-head {
+    .ds-header {
       display: flex; align-items: center;
       gap: 14px;
-      padding: 4px 20px 16px;
-      border-bottom: 1px solid var(--border);
+      padding: 0 20px 16px;
+      border-bottom: 1px solid #f0f0f0;
     }
-    .ds-avatar {
-      width: 54px; height: 54px;
+    .ds-avi {
+      width: 56px; height: 56px;
       border-radius: 50%;
-      background: var(--yellow-dim);
-      border: 2.5px solid var(--yellow);
+      background: #f0f0f0;
       display: grid; place-items: center;
-      font-size: 24px;
+      font-size: 26px;
       flex-shrink: 0;
     }
-    .ds-info { flex: 1; min-width: 0; }
     .ds-name {
-      font-size: 20px; font-weight: 800;
-      color: var(--text);
-      letter-spacing: -0.03em;
+      font-size: 21px; font-weight: 900;
+      color: #111; letter-spacing: -0.03em;
     }
-    .ds-vehicle {
-      font-size: 13px; color: var(--muted);
-      font-weight: 500; margin-top: 2px;
-    }
-    .ds-live {
-      display: flex; align-items: center; gap: 5px;
-      font-size: 11px; font-weight: 800;
-      color: var(--green);
-      margin-top: 4px;
+    .ds-veh { font-size: 13px; color: #888; font-weight: 500; margin-top: 2px; }
+    .ds-live-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 5px;
+      font-size: 10px; font-weight: 800;
+      color: #22c55e;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
     .live-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--green);
-      animation: livePulse 1.5s ease-in-out infinite;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #22c55e;
+      animation: blink 1.4s ease-in-out infinite;
     }
-    @keyframes livePulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%       { opacity: 0.5; transform: scale(0.8); }
-    }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
 
     .ds-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
       padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      border-bottom: 1px solid #f0f0f0;
     }
-    .ds-stat {
-      background: rgba(255,255,255,0.04);
+    .ds-s {
+      background: #f7f7f7;
       border-radius: 14px;
-      padding: 12px;
+      padding: 13px 10px;
       text-align: center;
     }
-    .ds-stat-val {
-      font-size: 20px; font-weight: 900;
-      color: var(--text);
+    .ds-s-val {
       display: block;
-      letter-spacing: -0.03em;
+      font-size: 21px; font-weight: 900;
+      color: #111; letter-spacing: -0.03em;
     }
-    .ds-stat-val.yellow { color: var(--yellow); }
-    .ds-stat-label {
-      font-size: 10px; color: var(--muted);
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    .ds-s-label {
       display: block;
-      margin-top: 3px;
+      font-size: 9px; color: #aaa;
+      font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.07em; margin-top: 3px;
     }
 
+    /* Route display */
     .ds-route {
       padding: 14px 20px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid #f0f0f0;
     }
-    .route-row {
-      display: flex; align-items: center; gap: 12px;
+    .route-item { display: flex; align-items: flex-start; gap: 12px; }
+    .route-item + .route-item { margin-top: 10px; }
+    .route-dot-wrap {
+      display: flex; flex-direction: column;
+      align-items: center; margin-top: 4px; flex-shrink: 0;
     }
-    .route-dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      flex-shrink: 0;
-    }
-    .route-dot.from { background: var(--blue); }
-    .route-dot.to   { background: var(--yellow); }
-    .route-line-v {
-      width: 1px; height: 14px;
-      background: var(--border);
-      margin-left: 4.5px;
-    }
-    .route-text {
-      font-size: 14px; font-weight: 600;
-      color: var(--text);
-    }
-    .route-sub {
-      font-size: 12px; color: var(--muted);
-      font-weight: 500;
-    }
+    .r-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .r-dot.from { background: #111; }
+    .r-dot.to   { background: #111; border: 2px solid #111; background: transparent; }
+    .r-line { width: 1px; height: 22px; background: #ddd; }
+    .route-text { font-size: 14px; font-weight: 700; color: #111; }
+    .route-sub  { font-size: 12px; color: #999; margin-top: 2px; }
 
-    .ds-foot {
-      padding: 14px 20px 6px;
+    /* Sheet footer */
+    .ds-footer {
       display: grid;
-      grid-template-columns: 1fr 2fr;
+      grid-template-columns: auto 1fr;
       gap: 10px;
+      padding: 14px 20px 6px;
     }
-    .btn-close-sheet {
-      height: 54px; border-radius: 16px; border: none;
-      background: rgba(255,255,255,0.07);
-      color: var(--text);
-      font-size: 14px; font-weight: 700;
+    .btn-dismiss {
+      height: 54px; width: 54px;
+      border-radius: 16px; border: none;
+      background: #f2f2f2; color: #111;
+      font-size: 20px;
       cursor: pointer;
-      transition: opacity 0.15s;
+      display: grid; place-items: center;
+      transition: background 0.14s;
     }
-    .btn-close-sheet:active { opacity: 0.6; }
-    .btn-book {
-      height: 54px; border-radius: 16px; border: none;
-      background: var(--yellow);
-      color: #111;
-      font-size: 16px; font-weight: 900;
+    .btn-dismiss:active { background: #e5e5e5; }
+    .btn-request {
+      height: 54px;
+      border-radius: 16px; border: none;
+      background: #111; color: #fff;
+      font-size: 16px; font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 6px 24px rgba(255,184,0,0.35);
-      transition: transform 0.12s, opacity 0.15s;
       letter-spacing: -0.01em;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.22);
+      transition: opacity 0.14s, transform 0.12s;
     }
-    .btn-book:active { transform: scale(0.97); opacity: 0.85; }
+    .btn-request:active { opacity: 0.8; transform: scale(0.98); }
 
     /* ── DRIVER PANEL ── */
     #driverPanel {
@@ -456,643 +412,582 @@
     #driverPanel.show { display: block; }
 
     .driver-card {
-      background: var(--card);
-      border: 1px solid var(--border);
+      background: #fff;
       border-radius: 24px;
       padding: 20px;
-      backdrop-filter: blur(30px);
-      box-shadow: 0 -4px 40px rgba(0,0,0,0.6);
+      box-shadow: 0 -1px 0 #eee, 0 -8px 40px rgba(0,0,0,0.12);
     }
 
-    .go-live-btn {
-      width: 100%;
-      height: 60px;
-      border-radius: 18px;
-      border: none;
-      background: var(--yellow);
-      color: #111;
-      font-size: 18px;
-      font-weight: 900;
+    .go-btn {
+      width: 100%; height: 60px;
+      border-radius: 16px; border: none;
+      background: #111; color: #fff;
+      font-size: 18px; font-weight: 900;
       letter-spacing: -0.01em;
       cursor: pointer;
-      box-shadow: 0 8px 30px rgba(255,184,0,0.4);
-      transition: transform 0.14s, box-shadow 0.14s;
-      display: flex; align-items: center; justify-content: center;
-      gap: 10px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      box-shadow: 0 6px 28px rgba(0,0,0,0.22);
+      transition: opacity 0.14s, transform 0.12s;
     }
-    .go-live-btn:active { transform: scale(0.97); box-shadow: 0 4px 14px rgba(255,184,0,0.25); }
-    .go-live-btn.live {
-      background: rgba(255,255,255,0.08);
-      color: var(--text);
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    .go-btn:active { opacity: 0.8; transform: scale(0.98); }
+    .go-btn.live {
+      background: #22c55e;
+      box-shadow: 0 6px 28px rgba(34,197,94,0.35);
     }
 
-    .live-indicator {
-      display: flex; align-items: center; gap: 8px;
-    }
-    .live-ring {
-      width: 12px; height: 12px; border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 0 0 rgba(52,199,89,0.5);
-      animation: liveRing 1.5s ease-out infinite;
+    .live-pulse {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #fff;
+      animation: liveRing 1.4s ease-out infinite;
     }
     @keyframes liveRing {
-      0%   { box-shadow: 0 0 0 0 rgba(52,199,89,0.5); }
-      70%  { box-shadow: 0 0 0 8px rgba(52,199,89,0); }
-      100% { box-shadow: 0 0 0 0 rgba(52,199,89,0); }
+      0%   { box-shadow: 0 0 0 0 rgba(255,255,255,0.5); }
+      70%  { box-shadow: 0 0 0 8px rgba(255,255,255,0); }
+      100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
     }
 
-    .driver-stats-row {
+    .driver-stats {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3,1fr);
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 12px;
+      display: none;
     }
-    .d-stat {
-      background: rgba(255,255,255,0.05);
-      border-radius: 14px;
-      padding: 12px 8px;
+    .driver-stats.show { display: grid; }
+    .dstat {
+      background: #f7f7f7;
+      border-radius: 13px;
+      padding: 11px 8px;
       text-align: center;
     }
-    .d-stat-val {
-      font-size: 18px; font-weight: 900;
-      color: var(--text);
-      display: block;
-    }
-    .d-stat-label {
-      font-size: 9px; color: var(--muted);
-      font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em;
-      display: block; margin-top: 2px;
-    }
+    .dstat-val { display: block; font-size: 18px; font-weight: 900; color: #111; }
+    .dstat-label { display: block; font-size: 9px; color: #aaa; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; margin-top: 2px; }
 
-    .seat-controls {
+    .seat-row {
       display: flex; align-items: center;
       justify-content: space-between;
-      margin-top: 14px;
-      background: rgba(255,255,255,0.05);
+      background: #f7f7f7;
       border-radius: 14px;
-      padding: 12px 16px;
+      padding: 13px 16px;
+      margin-top: 10px;
     }
-    .seat-label {
-      font-size: 13px; font-weight: 700;
-      color: var(--muted);
-    }
-    .seat-row { display: flex; align-items: center; gap: 14px; }
+    .seat-label { font-size: 13px; font-weight: 700; color: #555; }
+    .seat-ctrl { display: flex; align-items: center; gap: 14px; }
     .seat-btn {
-      width: 32px; height: 32px;
-      border-radius: 50%; border: none;
-      background: rgba(255,255,255,0.1);
-      color: var(--text);
-      font-size: 18px; font-weight: 600;
-      cursor: pointer;
-      display: grid; place-items: center;
-      transition: background 0.15s;
+      width: 32px; height: 32px; border-radius: 50%;
+      border: none; background: #e5e5e5; color: #111;
+      font-size: 18px; font-weight: 500;
+      cursor: pointer; display: grid; place-items: center;
     }
-    .seat-btn:active { background: rgba(255,255,255,0.2); }
-    .seat-count {
-      font-size: 22px; font-weight: 900;
-      color: var(--yellow);
-      min-width: 28px; text-align: center;
-    }
+    .seat-btn:active { background: #d0d0d0; }
+    .seat-num { font-size: 22px; font-weight: 900; color: #111; }
 
     /* ── TOAST ── */
     #toast {
       position: fixed;
-      bottom: calc(220px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(240px + env(safe-area-inset-bottom, 0px));
       left: 50%; transform: translateX(-50%) translateY(8px);
-      z-index: 500;
-      background: rgba(30,30,35,0.96);
-      color: var(--text);
+      z-index: 600;
+      background: #111;
+      color: #fff;
       font-size: 13px; font-weight: 600;
       padding: 10px 18px;
       border-radius: 999px;
       opacity: 0; pointer-events: none;
       transition: opacity 0.2s, transform 0.2s;
       white-space: nowrap;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-      border: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    /* ── ROUTE LINE STYLES ── */
-    .route-polyline { stroke-dasharray: 8 6; animation: dash 0.8s linear infinite; }
-    @keyframes dash { to { stroke-dashoffset: -14; } }
+    /* Route loading indicator */
+    #routeSpinner {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 300;
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px 22px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+      font-size: 13px; font-weight: 700; color: #111;
+    }
+    #routeSpinner.show { display: flex; }
+    .spinner {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid #eee;
+      border-top-color: #111;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
 
 <div id="map"></div>
 
-<!-- HEADER -->
-<div id="header">
-  <div class="header-row">
-    <div class="logo">Phato</div>
-    <div class="search-wrap" id="searchWrap">
-      <div class="search-bar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666" stroke-width="2.5" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
-        </svg>
-        <input type="text" id="destInput" placeholder="Where to?" readonly />
-      </div>
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="topbar-inner">
+    <div class="logo"><span class="logo-text">PHATO</span></div>
+    <div class="search-pill" id="searchPill">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2.5" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <span>Where to?</span>
     </div>
-    <div class="mode-pill">
+    <div class="mode-toggle">
       <button class="mode-btn active" id="btnPassenger">Ride</button>
       <button class="mode-btn" id="btnDriver">Drive</button>
     </div>
   </div>
 </div>
 
-<!-- LOCATE BUTTON -->
-<button id="locateBtn" aria-label="My location">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+<!-- LOCATE -->
+<button id="locateBtn">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
   </svg>
 </button>
 
 <!-- PASSENGER PANEL -->
 <div id="passengerPanel">
-  <div class="ride-cards-wrap" id="rideCardsList"></div>
-  <div class="bottom-bar">
-    <div class="bar-card">
-      <div class="bar-label">Nearby</div>
-      <div class="bar-value yellow" id="nearbyCount">—</div>
+  <div class="cards-row" id="cardsList"></div>
+  <div class="info-bar">
+    <div class="info-cell">
+      <div class="info-label">Nearby</div>
+      <div class="info-val" id="nearbyVal">—</div>
     </div>
-    <div class="bar-card">
-      <div class="bar-label">Est. Fare</div>
-      <div class="bar-value" id="fareEst">—</div>
+    <div class="info-cell">
+      <div class="info-label">Est. Fare</div>
+      <div class="info-val" id="fareVal">—</div>
     </div>
-    <div class="bar-card">
-      <div class="bar-label">ETA</div>
-      <div class="bar-value" id="etaEst">—</div>
+    <div class="info-cell">
+      <div class="info-label">ETA</div>
+      <div class="info-val" id="etaVal">—</div>
     </div>
   </div>
 </div>
 
 <!-- DRIVER DETAIL SHEET -->
 <div id="driverSheet">
-  <div class="sheet-handle"></div>
-  <div class="ds-head">
-    <div class="ds-avatar" id="dsAvatar">🛺</div>
-    <div class="ds-info">
+  <div class="handle"></div>
+  <div class="ds-header">
+    <div class="ds-avi" id="dsAvi">🛺</div>
+    <div>
       <div class="ds-name" id="dsName">—</div>
-      <div class="ds-vehicle" id="dsVehicle">—</div>
-      <div class="ds-live"><div class="live-dot"></div> LIVE</div>
+      <div class="ds-veh" id="dsVeh">—</div>
+      <div class="ds-live-tag"><div class="live-dot"></div> Live now</div>
     </div>
   </div>
   <div class="ds-stats">
-    <div class="ds-stat">
-      <span class="ds-stat-val yellow" id="dsSeats">—</span>
-      <span class="ds-stat-label">Seats Left</span>
-    </div>
-    <div class="ds-stat">
-      <span class="ds-stat-val" id="dsDist">—</span>
-      <span class="ds-stat-label">Away</span>
-    </div>
-    <div class="ds-stat">
-      <span class="ds-stat-val" id="dsFare">—</span>
-      <span class="ds-stat-label">Fare</span>
-    </div>
+    <div class="ds-s"><span class="ds-s-val" id="dsSeats">—</span><span class="ds-s-label">Seats</span></div>
+    <div class="ds-s"><span class="ds-s-val" id="dsDist">—</span><span class="ds-s-label">Away</span></div>
+    <div class="ds-s"><span class="ds-s-val" id="dsFare">—</span><span class="ds-s-label">Fare</span></div>
   </div>
   <div class="ds-route">
-    <div class="route-row">
-      <div class="route-dot from"></div>
-      <div class="route-text" id="dsFrom">—</div>
+    <div class="route-item">
+      <div class="route-dot-wrap"><div class="r-dot from"></div><div class="r-line"></div></div>
+      <div><div class="route-text" id="dsFrom">—</div></div>
     </div>
-    <div class="route-line-v"></div>
-    <div class="route-row">
-      <div class="route-dot to"></div>
+    <div class="route-item">
+      <div class="route-dot-wrap"><div class="r-dot to"></div></div>
       <div>
         <div class="route-text" id="dsTo">—</div>
         <div class="route-sub" id="dsEta">—</div>
       </div>
     </div>
   </div>
-  <div class="ds-foot">
-    <button class="btn-close-sheet" id="closeSheet">✕ Close</button>
-    <button class="btn-book" id="btnBook">🚀 Request Ride</button>
+  <div class="ds-footer">
+    <button class="btn-dismiss" id="closeSheet">✕</button>
+    <button class="btn-request" id="btnBook">Request Ride →</button>
   </div>
 </div>
 
 <!-- DRIVER PANEL -->
 <div id="driverPanel">
   <div class="driver-card">
-    <button class="go-live-btn" id="goLiveBtn">
-      <span id="goLiveBtnText">GO LIVE</span>
-    </button>
-    <div class="driver-stats-row" id="driverStatsRow" style="display:none;">
-      <div class="d-stat">
-        <span class="d-stat-val" id="dRiders">0</span>
-        <span class="d-stat-label">Requests</span>
-      </div>
-      <div class="d-stat">
-        <span class="d-stat-val" id="dEarning">₹0</span>
-        <span class="d-stat-label">Earned</span>
-      </div>
-      <div class="d-stat">
-        <span class="d-stat-val" id="dTime">0m</span>
-        <span class="d-stat-label">Online</span>
-      </div>
+    <button class="go-btn" id="goBtn">GO LIVE</button>
+    <div class="driver-stats" id="driverStats">
+      <div class="dstat"><span class="dstat-val" id="dReqs">0</span><span class="dstat-label">Requests</span></div>
+      <div class="dstat"><span class="dstat-val" id="dEarn">₹0</span><span class="dstat-label">Earned</span></div>
+      <div class="dstat"><span class="dstat-val" id="dOnline">0m</span><span class="dstat-label">Online</span></div>
     </div>
-    <div class="seat-controls">
-      <div class="seat-label">Available Seats</div>
-      <div class="seat-row">
+    <div class="seat-row">
+      <span class="seat-label">Available Seats</span>
+      <div class="seat-ctrl">
         <button class="seat-btn" id="seatMinus">−</button>
-        <span class="seat-count" id="seatCount">3</span>
+        <span class="seat-num" id="seatNum">3</span>
         <button class="seat-btn" id="seatPlus">+</button>
       </div>
     </div>
   </div>
 </div>
 
+<div id="routeSpinner"><div class="spinner"></div>Finding road route…</div>
 <div id="toast"></div>
 
 <script>
 (() => {
-  const DEFAULT_CENTER = [26.1356, 89.8750];
+  const DEFAULT = [26.1356, 89.8750];
 
   // ── State ────────────────────────────────────────────────────────────────
-  let mode = "passenger"; // "passenger" | "driver"
+  let mode = "passenger";
   let userLat = null, userLng = null;
-  let isLive = false;
-  let seatCount = 3;
-  let selectedDriver = null;
-  let liveTimer = null, liveSeconds = 0;
-  let drivers = []; // simulated nearby drivers
-  let driverMarkers = new Map(); // id -> leaflet marker
-  let routeLine = null, driverRouteLine = null;
+  let isLive = false, seatCount = 3;
+  let liveTimer = null, liveSec = 0;
+  let selectedId = null;
+  let drivers = [];
+  let dMarkers = new Map();
   let userMarker = null, userCircle = null;
-  let destMarker = null;
+  let routeLayer = null;
+  let routeFetching = false;
 
   // ── Map ──────────────────────────────────────────────────────────────────
   const map = L.map("map", {
-    center: DEFAULT_CENTER, zoom: 14,
+    center: DEFAULT, zoom: 14,
     zoomControl: false, attributionControl: false,
-    preferCanvas: true, inertia: true
+    preferCanvas: true, inertia: true,
+    inertiaDeceleration: 3500
   });
 
-  // Dark map tiles
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  // Uber-style light tile
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
     maxZoom: 19, subdomains: "abcd"
   }).addTo(map);
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
+  // ── Toast ────────────────────────────────────────────────────────────────
   const toastEl = document.getElementById("toast");
   let toastT;
-  function toast(msg, dur = 1800) {
+  function toast(msg, dur = 2000) {
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     clearTimeout(toastT);
     toastT = setTimeout(() => toastEl.classList.remove("show"), dur);
   }
 
+  // ── Routing via OSRM (real road paths) ───────────────────────────────────
+  async function fetchRoadRoute(fromLat, fromLng, toLat, toLng) {
+    const url = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      const data = await res.json();
+      if (data.routes && data.routes[0]) {
+        const coords = data.routes[0].geometry.coordinates;
+        return { latlngs: coords.map(([lng, lat]) => [lat, lng]), distance: data.routes[0].distance, duration: data.routes[0].duration };
+      }
+    } catch {}
+    return null;
+  }
+
+  function clearRoute() {
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  }
+
+  async function drawRoadRoute(fromLat, fromLng, toLat, toLng) {
+    if (routeFetching) return;
+    routeFetching = true;
+    clearRoute();
+    document.getElementById("routeSpinner").classList.add("show");
+
+    const result = await fetchRoadRoute(fromLat, fromLng, toLat, toLng);
+    document.getElementById("routeSpinner").classList.remove("show");
+    routeFetching = false;
+
+    if (!result) {
+      // Fallback: straight line if OSRM fails
+      routeLayer = L.polyline([[fromLat, fromLng], [toLat, toLng]], {
+        color: "#111", weight: 4, opacity: 0.7,
+        dashArray: "8 6"
+      }).addTo(map);
+      return result;
+    }
+
+    // Casing (white outline) for road feel
+    const casing = L.polyline(result.latlngs, {
+      color: "#fff", weight: 9, opacity: 1
+    }).addTo(map);
+
+    const line = L.polyline(result.latlngs, {
+      color: "#111", weight: 5, opacity: 0.9,
+      lineCap: "round", lineJoin: "round"
+    }).addTo(map);
+
+    // Group both
+    routeLayer = L.layerGroup([casing, line]).addTo(map);
+
+    // Fit map
+    const bounds = L.latLngBounds(result.latlngs);
+    map.fitBounds(bounds, { padding: [90, 70], maxZoom: 16, animate: true, duration: 0.7 });
+
+    return result;
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
   function haversine(lat1, lng1, lat2, lng2) {
-    const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLng = (lng2-lng1)*Math.PI/180;
-    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+    const R = 6371, r = Math.PI / 180;
+    const dLat = (lat2 - lat1) * r, dLng = (lng2 - lng1) * r;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLng/2)**2;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
   }
-
-  function fmtDist(km) {
-    return km < 1 ? `${Math.round(km*1000)}m` : `${km.toFixed(1)}km`;
+  function fmtDist(km) { return km < 1 ? `${Math.round(km*1000)}m` : `${km.toFixed(1)}km`; }
+  function rand(max = 2) {
+    const d = max / 111;
+    return (Math.random() * d * 2) - d;
   }
 
-  function randOffset(maxKm = 2) {
-    const deg = maxKm / 111;
-    return (Math.random() * deg * 2) - deg;
-  }
-
-  // ── Simulated Drivers ────────────────────────────────────────────────────
-  const DRIVER_DATA = [
-    { id: "d1", name: "Raju Mia",    vehicle: "Auto · DL 4C 2291", emoji: "🛺", seats: 3, route: "Jalpaiguri → Alipurduar", fare: "₹25", color: "#FFB800" },
-    { id: "d2", name: "Karim Bhai",  vehicle: "Tuk-tuk · WB 8B 4412", emoji: "🛻", seats: 2, route: "Dhupguri → Siliguri",    fare: "₹40", color: "#FFB800" },
-    { id: "d3", name: "Sunil Das",   vehicle: "Auto · AS 2D 8833", emoji: "🛺", seats: 1, route: "Bongaigaon → Kokrajhar",   fare: "₹30", color: "#FFB800" },
-    { id: "d4", name: "Amir Hossain",vehicle: "Mini Bus · WB 3E 6610", emoji: "🚐", seats: 8, route: "Rangiya → Guwahati",    fare: "₹60", color: "#FFB800" },
+  // ── Driver data ──────────────────────────────────────────────────────────
+  const DRIVERS = [
+    { id: "d1", name: "Raju Mia",     veh: "Auto · DL 4C 2291",     emoji: "🛺", seats: 3, from: "Jalpaiguri", to: "Alipurduar", fare: "₹25" },
+    { id: "d2", name: "Karim Bhai",   veh: "Tuk-tuk · WB 8B 4412",  emoji: "🛻", seats: 2, from: "Dhupguri",  to: "Siliguri",   fare: "₹40" },
+    { id: "d3", name: "Sunil Das",    veh: "Auto · AS 2D 8833",      emoji: "🛺", seats: 1, from: "Bongaigaon",to: "Kokrajhar",  fare: "₹30" },
+    { id: "d4", name: "Amir Hossain", veh: "Mini Bus · WB 3E 6610",  emoji: "🚐", seats: 8, from: "Rangiya",   to: "Guwahati",   fare: "₹60" },
   ];
 
-  function spawnDrivers(centerLat, centerLng) {
-    drivers = DRIVER_DATA.map(d => ({
-      ...d,
-      lat: centerLat + randOffset(1.8),
-      lng: centerLng + randOffset(1.8),
-    }));
+  function spawnDrivers(clat, clng) {
+    drivers = DRIVERS.map(d => ({ ...d, lat: clat + rand(1.5), lng: clng + rand(1.5) }));
+  }
+  function driftDrivers() {
+    drivers.forEach(d => { d.lat += rand(0.1); d.lng += rand(0.1); });
   }
 
-  function driftDrivers() {
-    drivers.forEach(d => {
-      d.lat += randOffset(0.12);
-      d.lng += randOffset(0.12);
+  // ── Driver markers ────────────────────────────────────────────────────────
+  function driverIcon(d) {
+    const sel = d.id === selectedId;
+    return L.divIcon({
+      className: "",
+      html: `<div class="driver-marker ${sel ? 'selected' : ''}">
+               <span style="font-size:19px;${sel ? 'filter:invert(1)' : ''}">${d.emoji}</span>
+               <div class="seat-badge">${d.seats}</div>
+             </div>`,
+      iconSize: [48, 48], iconAnchor: [24, 24]
     });
   }
 
-  // ── Render driver markers ─────────────────────────────────────────────────
-  function renderDrivers() {
-    const zoom = map.getZoom();
+  function renderDriverMarkers() {
     drivers.forEach(d => {
-      const isSelected = selectedDriver && selectedDriver.id === d.id;
-      const isFull = d.seats === 0;
-
-      const html = `<div class="driver-pin ${isSelected ? 'active' : ''} ${isFull ? 'full' : ''}">
-        <span style="font-size:18px;">${d.emoji}</span>
-        <div class="seats-badge">${d.seats}</div>
-      </div>`;
-
-      const icon = L.divIcon({
-        className: "",
-        html,
-        iconSize: [46, 46],
-        iconAnchor: [23, 23]
-      });
-
-      if (driverMarkers.has(d.id)) {
-        const m = driverMarkers.get(d.id);
-        m.setLatLng([d.lat, d.lng]);
-        m.setIcon(icon);
+      if (dMarkers.has(d.id)) {
+        dMarkers.get(d.id).setLatLng([d.lat, d.lng]).setIcon(driverIcon(d));
       } else {
-        const m = L.marker([d.lat, d.lng], { icon, keyboard: false, riseOnHover: true }).addTo(map);
-        m.on("click", () => openDriverSheet(d));
-        driverMarkers.set(d.id, m);
+        const m = L.marker([d.lat, d.lng], { icon: driverIcon(d), keyboard: false, riseOnHover: true }).addTo(map);
+        m.on("click", () => openSheet(d.id));
+        dMarkers.set(d.id, m);
       }
     });
   }
 
-  function removeDriverMarkers() {
-    for (const [, m] of driverMarkers) map.removeLayer(m);
-    driverMarkers.clear();
+  function removeAllDriverMarkers() {
+    for (const [, m] of dMarkers) map.removeLayer(m);
+    dMarkers.clear();
   }
 
-  // ── Ride cards ───────────────────────────────────────────────────────────
-  function renderRideCards() {
-    const list = document.getElementById("rideCardsList");
+  // ── Ride cards ────────────────────────────────────────────────────────────
+  function renderCards() {
+    const list = document.getElementById("cardsList");
     if (!userLat) { list.innerHTML = ""; return; }
 
-    const sorted = [...drivers].map(d => ({
-      ...d,
-      dist: haversine(userLat, userLng, d.lat, d.lng)
-    })).sort((a, b) => a.dist - b.dist);
+    const sorted = drivers.map(d => ({ ...d, dist: haversine(userLat, userLng, d.lat, d.lng) }))
+                          .sort((a, b) => a.dist - b.dist);
 
     list.innerHTML = sorted.map(d => `
-      <div class="ride-card ${selectedDriver && selectedDriver.id === d.id ? 'selected' : ''}"
-           onclick="window.__selectDriver('${d.id}')">
-        <div class="rc-driver">
-          <div class="rc-avatar">${d.emoji}</div>
-          <div>
-            <div class="rc-name">${d.name}</div>
-            <div class="rc-vehicle">${d.vehicle}</div>
-          </div>
+      <div class="ride-card ${d.id === selectedId ? 'selected' : ''}" onclick="window._pick('${d.id}')">
+        <div class="rc-top">
+          <div class="rc-avi">${d.emoji}</div>
+          <div><div class="rc-name">${d.name}</div><div class="rc-veh">${d.veh}</div></div>
         </div>
-        <div class="rc-stats">
-          <div class="rc-stat">
-            <span class="rc-stat-val" style="color:var(--yellow)">${d.seats}</span>
-            <span class="rc-stat-label">Seats</span>
-          </div>
-          <div class="rc-stat">
-            <span class="rc-stat-val">${fmtDist(d.dist)}</span>
-            <span class="rc-stat-label">Away</span>
-          </div>
-          <div class="rc-stat">
-            <span class="rc-stat-val">${d.fare}</span>
-            <span class="rc-stat-label">Fare</span>
-          </div>
+        <div class="rc-row">
+          <div class="rc-chip"><span class="rc-chip-val">${d.seats}</span><span class="rc-chip-label">Seats</span></div>
+          <div class="rc-chip"><span class="rc-chip-val">${fmtDist(d.dist)}</span><span class="rc-chip-label">Away</span></div>
+          <div class="rc-chip"><span class="rc-chip-val">${d.fare}</span><span class="rc-chip-label">Fare</span></div>
         </div>
       </div>
     `).join("");
 
-    const cnt = drivers.filter(d => d.seats > 0).length;
-    document.getElementById("nearbyCount").textContent = `${cnt} live`;
-    document.getElementById("fareEst").textContent = sorted[0] ? sorted[0].fare : "—";
-    const dist = sorted[0] ? sorted[0].dist : 0;
-    document.getElementById("etaEst").textContent = `${Math.max(1, Math.round(dist / 0.3))} min`;
+    const live = drivers.filter(d => d.seats > 0).length;
+    document.getElementById("nearbyVal").textContent = live + " live";
+    document.getElementById("fareVal").textContent = sorted[0]?.fare || "—";
+    const dist = sorted[0]?.dist || 0;
+    document.getElementById("etaVal").textContent = Math.max(1, Math.round(dist / 0.3)) + " min";
   }
 
-  window.__selectDriver = (id) => {
+  window._pick = id => openSheet(id);
+
+  // ── Open driver detail sheet ──────────────────────────────────────────────
+  async function openSheet(id) {
     const d = drivers.find(x => x.id === id);
-    if (d) openDriverSheet(d);
-  };
-
-  // ── Route line ───────────────────────────────────────────────────────────
-  function clearRouteLines() {
-    if (routeLine)       { map.removeLayer(routeLine);       routeLine = null; }
-    if (driverRouteLine) { map.removeLayer(driverRouteLine); driverRouteLine = null; }
-  }
-
-  function drawRoute(driver) {
-    clearRouteLines();
-    if (!userLat) return;
-
-    // Dashed line: user → driver
-    routeLine = L.polyline(
-      [[userLat, userLng], [driver.lat, driver.lng]],
-      {
-        color: "#FFB800",
-        weight: 3,
-        opacity: 0.9,
-        className: "route-polyline",
-        dashArray: "8 6"
-      }
-    ).addTo(map);
-
-    // Solid thinner line: driver route indicator (slight offset to suggest road)
-    const midLat = (userLat + driver.lat) / 2 + 0.004;
-    const midLng = (userLng + driver.lng) / 2 + 0.004;
-    driverRouteLine = L.polyline(
-      [[driver.lat, driver.lng], [midLat, midLng]],
-      {
-        color: "#4A9EFF",
-        weight: 2.5,
-        opacity: 0.65,
-        dashArray: "4 5"
-      }
-    ).addTo(map);
-
-    // Fit map to show both
-    const bounds = L.latLngBounds([[userLat, userLng], [driver.lat, driver.lng]]);
-    map.fitBounds(bounds, { padding: [100, 80], maxZoom: 16, animate: true, duration: 0.6 });
-  }
-
-  // ── Driver sheet ─────────────────────────────────────────────────────────
-  function openDriverSheet(d) {
-    selectedDriver = d;
-    renderDrivers();
-    renderRideCards();
-    drawRoute(d);
+    if (!d) return;
+    selectedId = id;
+    renderDriverMarkers();
+    renderCards();
 
     const dist = userLat ? haversine(userLat, userLng, d.lat, d.lng) : 0;
-    const eta = Math.max(1, Math.round(dist / 0.3));
+    const eta  = Math.max(1, Math.round(dist / 0.3));
 
-    document.getElementById("dsAvatar").textContent = d.emoji;
-    document.getElementById("dsName").textContent = d.name;
-    document.getElementById("dsVehicle").textContent = d.vehicle;
-    document.getElementById("dsSeats").textContent = d.seats;
-    document.getElementById("dsDist").textContent = fmtDist(dist);
-    document.getElementById("dsFare").textContent = d.fare;
-    const parts = d.route.split("→");
-    document.getElementById("dsFrom").textContent = parts[0]?.trim() || "—";
-    document.getElementById("dsTo").textContent = parts[1]?.trim() || "—";
-    document.getElementById("dsEta").textContent = `Arrives in ~${eta} min`;
+    document.getElementById("dsAvi").textContent    = d.emoji;
+    document.getElementById("dsName").textContent   = d.name;
+    document.getElementById("dsVeh").textContent    = d.veh;
+    document.getElementById("dsSeats").textContent  = d.seats;
+    document.getElementById("dsDist").textContent   = fmtDist(dist);
+    document.getElementById("dsFare").textContent   = d.fare;
+    document.getElementById("dsFrom").textContent   = d.from;
+    document.getElementById("dsTo").textContent     = d.to;
+    document.getElementById("dsEta").textContent    = `Arrives in ~${eta} min`;
 
     document.getElementById("driverSheet").classList.add("up");
+
+    // Draw real road route
+    if (userLat) {
+      drawRoadRoute(userLat, userLng, d.lat, d.lng);
+    }
   }
 
-  function closeDriverSheet() {
-    selectedDriver = null;
+  function closeSheet() {
+    selectedId = null;
     document.getElementById("driverSheet").classList.remove("up");
-    clearRouteLines();
-    renderDrivers();
-    renderRideCards();
+    clearRoute();
+    renderDriverMarkers();
+    renderCards();
+    if (userLat) {
+      map.flyTo([userLat, userLng], Math.max(map.getZoom(), 14), { animate: true, duration: 0.5 });
+    }
   }
 
-  document.getElementById("closeSheet").addEventListener("click", closeDriverSheet);
+  document.getElementById("closeSheet").addEventListener("click", closeSheet);
   document.getElementById("btnBook").addEventListener("click", () => {
-    toast("🚀 Ride requested! Driver is on the way.", 2500);
-    closeDriverSheet();
+    toast("Ride requested — driver is on the way! 🚀", 2500);
+    closeSheet();
   });
+  map.on("click", () => { if (selectedId) closeSheet(); });
 
-  map.on("click", () => {
-    if (selectedDriver) closeDriverSheet();
-  });
-
-  // ── GPS & Location ───────────────────────────────────────────────────────
-  function showUserPos(lat, lng, acc = 30, fly = false) {
+  // ── GPS ───────────────────────────────────────────────────────────────────
+  function placeUser(lat, lng, acc = 30, fly = false) {
     userLat = lat; userLng = lng;
-    if (fly) map.flyTo([lat, lng], 15, { duration: 1, animate: true });
+    if (fly) map.flyTo([lat, lng], 15, { animate: true, duration: 1.1 });
 
-    const icon = L.divIcon({ className: "", html: `<div class="my-dot"></div>`, iconSize: [14,14], iconAnchor: [7,7] });
-    if (!userMarker) {
-      userMarker = L.marker([lat, lng], { icon, zIndexOffset: 1000, keyboard: false }).addTo(map);
-    } else { userMarker.setLatLng([lat, lng]); }
+    const icon = L.divIcon({ className: "", html: `<div class="my-dot"></div>`, iconSize: [16,16], iconAnchor: [8,8] });
+    if (!userMarker) userMarker = L.marker([lat, lng], { icon, zIndexOffset: 1000, keyboard: false }).addTo(map);
+    else userMarker.setLatLng([lat, lng]);
 
-    const r = Math.min(acc, 150);
-    if (!userCircle) {
-      userCircle = L.circle([lat, lng], { radius: r, color: "#4A9EFF", weight: 1, fillColor: "#4A9EFF", fillOpacity: 0.06 }).addTo(map);
-    } else { userCircle.setLatLng([lat, lng]).setRadius(r); }
+    const r = Math.min(acc, 120);
+    if (!userCircle) userCircle = L.circle([lat, lng], { radius: r, color: "#1a73e8", weight: 1, fillColor: "#1a73e8", fillOpacity: 0.07 }).addTo(map);
+    else userCircle.setLatLng([lat, lng]).setRadius(r);
 
     if (drivers.length === 0) spawnDrivers(lat, lng);
   }
 
   function locate(fly = true) {
-    if (!navigator.geolocation) { toast("GPS not available"); return; }
+    if (!navigator.geolocation) { toast("GPS unavailable"); return; }
     navigator.geolocation.getCurrentPosition(
-      p => showUserPos(p.coords.latitude, p.coords.longitude, p.coords.accuracy, fly),
-      () => { toast("Using default location"); showUserPos(...DEFAULT_CENTER, 30, fly); },
+      p => placeUser(p.coords.latitude, p.coords.longitude, p.coords.accuracy, fly),
+      () => { toast("Using default location"); placeUser(...DEFAULT, 30, fly); },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   }
 
   document.getElementById("locateBtn").addEventListener("click", () => locate(true));
 
-  // Watch position
   if (navigator.geolocation) {
     navigator.geolocation.watchPosition(
-      p => showUserPos(p.coords.latitude, p.coords.longitude, p.coords.accuracy, false),
-      () => {},
-      { enableHighAccuracy: true, maximumAge: 3000 }
+      p => placeUser(p.coords.latitude, p.coords.longitude, p.coords.accuracy, false),
+      () => {}, { enableHighAccuracy: true, maximumAge: 4000 }
     );
   }
 
-  // ── Driver live mode ─────────────────────────────────────────────────────
-  let driverSelfMarker = null;
+  // ── Driver mode ───────────────────────────────────────────────────────────
+  let selfMarker = null;
 
   function startLive() {
-    isLive = true;
-    liveSeconds = 0;
-    document.getElementById("goLiveBtnText").innerHTML =
-      `<div class="live-indicator"><div class="live-ring"></div><span>STOP</span></div>`;
-    document.getElementById("goLiveBtn").classList.add("live");
-    document.getElementById("driverStatsRow").style.display = "grid";
+    isLive = true; liveSec = 0;
+    document.getElementById("goBtn").classList.add("live");
+    document.getElementById("goBtn").innerHTML =
+      `<div class="live-pulse"></div> <span>YOU'RE LIVE — STOP</span>`;
+    document.getElementById("driverStats").classList.add("show");
 
     liveTimer = setInterval(() => {
-      liveSeconds++;
-      const m = Math.floor(liveSeconds / 60), s = liveSeconds % 60;
-      document.getElementById("dTime").textContent = m > 0 ? `${m}m` : `${s}s`;
-      // Simulate occasional rider request
-      if (liveSeconds % 20 === 0) {
-        const cur = parseInt(document.getElementById("dRiders").textContent);
-        document.getElementById("dRiders").textContent = cur + 1;
-        const earn = parseInt(document.getElementById("dEarning").textContent.replace(/\D/g, "")) + 30;
-        document.getElementById("dEarning").textContent = `₹${earn}`;
+      liveSec++;
+      const m = Math.floor(liveSec / 60);
+      document.getElementById("dOnline").textContent = m > 0 ? `${m}m` : `${liveSec}s`;
+      if (liveSec % 18 === 0) {
+        const r = parseInt(document.getElementById("dReqs").textContent) + 1;
+        document.getElementById("dReqs").textContent = r;
+        const e = parseInt(document.getElementById("dEarn").textContent.replace(/\D/g,"")) + 35;
+        document.getElementById("dEarn").textContent = `₹${e}`;
         toast("🙋 New ride request!");
       }
     }, 1000);
 
-    // Show self on map as driver marker
     if (userLat) {
       const icon = L.divIcon({
         className: "",
-        html: `<div class="driver-pin" style="background:#34C759; box-shadow: 0 4px 16px rgba(52,199,89,0.5), 0 0 0 3px #fff; border:none;"><span style="font-size:18px;">🟢</span></div>`,
-        iconSize: [46, 46], iconAnchor: [23, 23]
+        html: `<div class="driver-marker" style="background:#22c55e;box-shadow:0 4px 18px rgba(34,197,94,0.4);">
+                 <span style="font-size:19px;">🟢</span>
+                 <div class="seat-badge" style="background:#22c55e;">${seatCount}</div>
+               </div>`,
+        iconSize: [48, 48], iconAnchor: [24, 24]
       });
-      if (!driverSelfMarker) {
-        driverSelfMarker = L.marker([userLat, userLng], { icon, zIndexOffset: 2000 }).addTo(map);
-      } else { driverSelfMarker.setLatLng([userLat, userLng]); driverSelfMarker.setIcon(icon); }
+      if (!selfMarker) selfMarker = L.marker([userLat, userLng], { icon, zIndexOffset: 2000 }).addTo(map);
+      else { selfMarker.setLatLng([userLat, userLng]); selfMarker.setIcon(icon); }
     }
-    toast("🟢 You are now LIVE!", 2500);
+    toast("You are now LIVE ✓", 2000);
   }
 
   function stopLive() {
     isLive = false;
     clearInterval(liveTimer);
-    document.getElementById("goLiveBtnText").textContent = "GO LIVE";
-    document.getElementById("goLiveBtn").classList.remove("live");
-    document.getElementById("driverStatsRow").style.display = "none";
-    if (driverSelfMarker) { map.removeLayer(driverSelfMarker); driverSelfMarker = null; }
+    document.getElementById("goBtn").classList.remove("live");
+    document.getElementById("goBtn").textContent = "GO LIVE";
+    document.getElementById("driverStats").classList.remove("show");
+    if (selfMarker) { map.removeLayer(selfMarker); selfMarker = null; }
     toast("Offline");
   }
 
-  document.getElementById("goLiveBtn").addEventListener("click", () => {
-    if (isLive) stopLive(); else startLive();
-  });
-
-  // Seat controls
+  document.getElementById("goBtn").addEventListener("click", () => { isLive ? stopLive() : startLive(); });
   document.getElementById("seatMinus").addEventListener("click", () => {
-    if (seatCount > 0) { seatCount--; document.getElementById("seatCount").textContent = seatCount; }
+    if (seatCount > 0) { seatCount--; document.getElementById("seatNum").textContent = seatCount; }
   });
   document.getElementById("seatPlus").addEventListener("click", () => {
-    if (seatCount < 10) { seatCount++; document.getElementById("seatCount").textContent = seatCount; }
+    if (seatCount < 10) { seatCount++; document.getElementById("seatNum").textContent = seatCount; }
   });
 
-  // ── Mode toggle ──────────────────────────────────────────────────────────
+  // ── Mode switch ───────────────────────────────────────────────────────────
   function setMode(m) {
     mode = m;
     document.getElementById("btnPassenger").classList.toggle("active", m === "passenger");
     document.getElementById("btnDriver").classList.toggle("active", m === "driver");
     document.getElementById("passengerPanel").style.display = m === "passenger" ? "block" : "none";
-    document.getElementById("searchWrap").style.display = m === "passenger" ? "block" : "none";
+    document.getElementById("searchPill").style.display    = m === "passenger" ? "flex" : "none";
     document.getElementById("driverPanel").classList.toggle("show", m === "driver");
 
-    if (m === "passenger") {
-      renderDrivers();
-      renderRideCards();
-    } else {
-      closeDriverSheet();
-      removeDriverMarkers();
-    }
+    if (m === "passenger") { renderDriverMarkers(); renderCards(); }
+    else { closeSheet(); removeAllDriverMarkers(); clearRoute(); }
   }
 
   document.getElementById("btnPassenger").addEventListener("click", () => setMode("passenger"));
   document.getElementById("btnDriver").addEventListener("click",    () => setMode("driver"));
 
-  // ── Simulate live driver movement ────────────────────────────────────────
+  // ── Live driver drift (simulated realtime) ────────────────────────────────
   setInterval(() => {
     if (mode !== "passenger") return;
     driftDrivers();
-    renderDrivers();
-    renderRideCards();
-    if (selectedDriver) {
-      // update selected driver's new position in sheet
-      const d = drivers.find(x => x.id === selectedDriver.id);
+    renderDriverMarkers();
+    renderCards();
+    // Update open sheet if driver moved
+    if (selectedId && userLat) {
+      const d = drivers.find(x => x.id === selectedId);
       if (d) {
-        selectedDriver = d;
-        if (userLat) {
-          const dist = haversine(userLat, userLng, d.lat, d.lng);
-          document.getElementById("dsDist").textContent = fmtDist(dist);
-          document.getElementById("dsEta").textContent = `Arrives in ~${Math.max(1, Math.round(dist / 0.3))} min`;
-          drawRoute(d);
-        }
+        const dist = haversine(userLat, userLng, d.lat, d.lng);
+        document.getElementById("dsDist").textContent = fmtDist(dist);
+        document.getElementById("dsEta").textContent  = `Arrives in ~${Math.max(1, Math.round(dist / 0.3))} min`;
       }
     }
-  }, 3000);
+  }, 4000);
 
-  // ── Init ─────────────────────────────────────────────────────────────────
+  // ── Init ──────────────────────────────────────────────────────────────────
   window.addEventListener("resize", () => map.invalidateSize(true));
   window.addEventListener("orientationchange", () => setTimeout(() => map.invalidateSize(true), 150));
 
@@ -1100,8 +995,8 @@
   setTimeout(() => {
     map.invalidateSize(true);
     locate(true);
-    setTimeout(() => { renderDrivers(); renderRideCards(); }, 1200);
-  }, 100);
+    setTimeout(() => { renderDriverMarkers(); renderCards(); }, 1400);
+  }, 80);
 })();
 </script>
 </body>
